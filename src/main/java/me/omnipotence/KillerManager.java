@@ -475,7 +475,7 @@ public final class KillerManager implements Listener {
         Vector step = b.toVector().subtract(a.toVector()).multiply(1 / 30.0);
         Location cur = a.clone();
         for (int i = 0; i < 30; i++) Fx.dust(cur.add(step), Fx.rainbow(i / 30.0), 1.4f, 1, 0);
-        Fx.sound(god.getLocation(), Sound.ENTITY_LEASH_KNOT_PLACE, 2f, 0.5f);
+        Fx.sound(god.getLocation(), Sound.ENTITY_FISHING_BOBBER_RETRIEVE, 2f, 0.5f);
         Text.actionBar(god, "<red><bold>TETHERED</bold> <gray>— you can't fly for 6 seconds!");
         return true;
     }
