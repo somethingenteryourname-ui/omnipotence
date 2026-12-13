@@ -20,7 +20,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-import static me.omnipotence.power.Power.Category.WORLD;
+import static me.omnipotence.power.Power.Category.REALITY;
 
 public final class WorldPowers {
 
@@ -40,21 +40,7 @@ public final class WorldPowers {
 
     static void register(PowerRegistry r) {
 
-        r.add(Power.active("day", "Command the Sun", Material.SUNFLOWER, WORLD, 5,
-                "Make it daytime instantly.", p -> {
-                    p.getWorld().setTime(1000);
-                    Text.broadcast("<yellow>☀ The Omnipotent commands the sun to rise.");
-                    return true;
-                }));
-
-        r.add(Power.active("night", "Command the Moon", Material.BLACK_CANDLE, WORLD, 5,
-                "Make it nighttime instantly.", p -> {
-                    p.getWorld().setTime(14000);
-                    Text.broadcast("<dark_blue>☾ The Omnipotent brings the night.");
-                    return true;
-                }));
-
-        r.add(Power.active("freeze_time", "Freeze Time", Material.CLOCK, WORLD, 10,
+        r.add(Power.active("freeze_time", "Freeze Time", Material.CLOCK, REALITY, 10,
                 "Stop the sun and moon in the sky (cast again to unfreeze).", p -> {
                     World w = p.getWorld();
                     if (FROZEN.remove(w.getUID()) != null) {
@@ -74,26 +60,7 @@ public final class WorldPowers {
                     return true;
                 }));
 
-        r.add(Power.active("clear_weather", "Clear Skies", Material.LIGHT_BLUE_DYE, WORLD, 5,
-                "Clear the weather.", p -> {
-                    World w = p.getWorld();
-                    w.setStorm(false);
-                    w.setThundering(false);
-                    w.setClearWeatherDuration(12000);
-                    return true;
-                }));
-
-        r.add(Power.active("thunderstorm", "Summon Storm", Material.GRAY_DYE, WORLD, 5,
-                "Bring a raging thunderstorm.", p -> {
-                    World w = p.getWorld();
-                    w.setStorm(true);
-                    w.setThundering(true);
-                    w.setWeatherDuration(6000);
-                    w.setThunderDuration(6000);
-                    return true;
-                }));
-
-        r.add(Power.active("world_storm", "Wrath of the Heavens", Material.END_ROD, WORLD, 90,
+        r.add(Power.active("world_storm", "Wrath of the Heavens", Material.END_ROD, REALITY, 90,
                 "Lightning hunts down every other player on the server for 20 seconds.", p -> {
                     Text.broadcast("<yellow><bold>⚡ THE HEAVENS ARE ANGRY ⚡");
                     p.getWorld().setStorm(true);
@@ -108,7 +75,7 @@ public final class WorldPowers {
                     return true;
                 }));
 
-        r.add(Power.active("raise_mountain", "Raise Mountain", Material.STONE, WORLD, 30,
+        r.add(Power.active("raise_mountain", "Raise Mountain", Material.STONE, REALITY, 30,
                 "A whole mountain rises out of the ground.", p -> {
                     Location base = Fx.ground(Fx.targetLoc(p, 120)).subtract(0, 1, 0);
                     int R = 14, H = 30;
@@ -134,7 +101,7 @@ public final class WorldPowers {
                     return true;
                 }));
 
-        r.add(Power.active("stone_wall", "Wall of Stone", Material.POLISHED_BLACKSTONE_BRICKS, WORLD, 8,
+        r.add(Power.active("stone_wall", "Wall of Stone", Material.POLISHED_BLACKSTONE_BRICKS, REALITY, 8,
                 "A huge wall erupts from the ground in front of you (30s).", p -> {
                     Vector d = p.getLocation().getDirection().setY(0);
                     if (d.lengthSquared() < 0.01) return false;
@@ -151,7 +118,7 @@ public final class WorldPowers {
                     return true;
                 }));
 
-        r.add(Power.active("sky_bridge", "Sky Bridge", Material.QUARTZ_BLOCK, WORLD, 5,
+        r.add(Power.active("sky_bridge", "Sky Bridge", Material.QUARTZ_BLOCK, REALITY, 5,
                 "Build a glowing bridge in the direction you look.", p -> {
                     Vector d = Fx.dir(p);
                     Vector flat = d.clone().setY(0);
@@ -173,7 +140,7 @@ public final class WorldPowers {
                     return true;
                 }));
 
-        r.add(Power.active("floating_island", "Floating Island", Material.MOSS_BLOCK, WORLD, 40,
+        r.add(Power.active("floating_island", "Floating Island", Material.MOSS_BLOCK, REALITY, 40,
                 "Create a floating island in the sky.", p -> {
                     Location c = Fx.targetLoc(p, 100).add(0, 20, 0);
                     int R = 9;
@@ -194,7 +161,7 @@ public final class WorldPowers {
                     return true;
                 }));
 
-        r.add(Power.active("forest", "Grow Forest", Material.OAK_SAPLING, WORLD, 15,
+        r.add(Power.active("forest", "Grow Forest", Material.OAK_SAPLING, REALITY, 15,
                 "A forest springs up from the ground.", p -> {
                     Location t = Fx.targetLoc(p, 100);
                     TreeType[] types = {TreeType.TREE, TreeType.BIG_TREE, TreeType.BIRCH, TreeType.TALL_BIRCH, TreeType.REDWOOD, TreeType.CHERRY, TreeType.ACACIA};
@@ -206,17 +173,7 @@ public final class WorldPowers {
                     return true;
                 }));
 
-        r.add(Power.active("bloom", "Bloom", Material.BONE_MEAL, WORLD, 6,
-                "Flowers and grass burst to life all around you.", p -> {
-                    for (Block b : Fx.surface(p.getLocation(), 14)) {
-                        if (b.getType() == Material.GRASS_BLOCK && Fx.rng().nextInt(3) == 0) b.applyBoneMeal(BlockFace.UP);
-                    }
-                    p.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, p.getLocation(), 200, 10, 1, 10, 0);
-                    Fx.sound(p.getLocation(), Sound.ITEM_BONE_MEAL_USE, 2f, 1f);
-                    return true;
-                }));
-
-        r.add(Power.active("desertify", "Desertify", Material.SAND, WORLD, 15,
+        r.add(Power.active("desertify", "Desertify", Material.SAND, REALITY, 15,
                 "Turn the land around you into desert.", p -> {
                     for (Block b : Fx.surface(p.getLocation(), 16)) {
                         Material m = b.getType();
@@ -231,7 +188,7 @@ public final class WorldPowers {
                     return true;
                 }));
 
-        r.add(Power.active("midas_touch", "Midas Touch", Material.GOLD_BLOCK, WORLD, 12,
+        r.add(Power.active("midas_touch", "Midas Touch", Material.GOLD_BLOCK, REALITY, 12,
                 "Turn everything where you look into gold (for 20 seconds).", p -> {
                     Block t = Fx.targetBlock(p, 80);
                     if (t == null) return false;
@@ -243,7 +200,7 @@ public final class WorldPowers {
                     return true;
                 }));
 
-        r.add(Power.active("lava_lake", "Lake of Fire", Material.LAVA_BUCKET, WORLD, 15,
+        r.add(Power.active("lava_lake", "Lake of Fire", Material.LAVA_BUCKET, REALITY, 15,
                 "Turn the ground into a lake of lava (for 12 seconds).", p -> {
                     Location t = Fx.ground(Fx.targetLoc(p, 80));
                     for (Block b : Fx.surface(t, 6)) {

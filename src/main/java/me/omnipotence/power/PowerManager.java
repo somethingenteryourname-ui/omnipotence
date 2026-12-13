@@ -25,6 +25,8 @@ public final class PowerManager {
         public final LinkedHashSet<String> enabled = new LinkedHashSet<>();
         public String selected;
         public final List<String> favorites = new ArrayList<>();
+        /** The 8 powers equipped for Power Mode (keys 1-8). null = empty slot. */
+        public final String[] loadout = new String[8];
         final Map<String, Long> cooldowns = new HashMap<>();
         public long silencedUntil;
         public long woundedUntil;
@@ -88,12 +90,12 @@ public final class PowerManager {
         State s = new State(p.getUniqueId());
         s.omnipotent = true;
         states.put(p.getUniqueId(), s);
-        for (String id : plugin.getConfig().getStringList("auto-enable-passives")) {
+        for (String id : plugin.getConfig().getStringList("auto-enable-forms")) {
             Power pw = reg().get(id);
-            if (pw != null && pw.isPassive() && !isDisabledInConfig(id)) enablePassive(p, pw);
+            if (pw != null && pw.isForm() && !isDisabledInConfig(id)) enablePassive(p, pw);
         }
-        s.selected = "annihilation_beam";
-        s.favorites.addAll(List.of("annihilation_beam", "earth_rip", "telekinetic_grab", "smite", "teleport"));
+        String[] def = {"annihilation_beam", "earth_rip", "telekinetic_grab", "spirit_bomb", "time_stop", "black_hole", "teleport", "titan_form"};
+        for (int i = 0; i < 8; i++) s.loadout[i] = reg().get(def[i]) != null && !isDisabledInConfig(def[i]) ? def[i] : null;
         ensureItems(p);
     }
 
@@ -105,11 +107,11 @@ public final class PowerManager {
         s.shardPower = powerId;
         s.selected = powerId;
         states.put(p.getUniqueId(), s);
-        if (pw.isPassive()) enablePassive(p, pw);
+        if (pw.isForm()) enablePassive(p, pw);
         ensureItems(p);
         Text.title(p, "<light_purple><bold>DIVINE SHARD", "<white>You received: <rainbow>" + pw.name, 10, 70, 20);
         Text.send(p, "<gray>A shard of the shattered god is yours: <light_purple>" + pw.name + "<gray> — " + pw.description
-                + (pw.isPassive() ? " <dark_gray>(always on)" : " <dark_gray>(right-click your Divine Shard)"));
+                + (pw.isForm() ? " <dark_gray>(always on)" : " <dark_gray>(right-click your Divine Shard)"));
         p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 1f, 1f);
     }
 
@@ -117,10 +119,10 @@ public final class PowerManager {
     public void ensureItems(Player p) {
         State s = state(p);
         if (s == null) return;
-        if (s.omnipotent && !Items.hasItem(p, Items::isScepter)) Items.give(p, Items.scepter());
+        if (s.omnipotent && !Items.hasItem(p, Items::isScepter) && !plugin.powerBar().inMode(p)) Items.give(p, Items.scepter());
         if (!s.omnipotent && s.shardPower != null) {
             Power pw = reg().get(s.shardPower);
-            if (pw != null && !pw.isPassive() && !Items.hasItem(p, it -> Items.shardPower(it) != null)) {
+            if (pw != null && !pw.isForm() && !Items.hasItem(p, it -> Items.shardPower(it) != null)) {
                 Items.give(p, Items.shard(pw));
             }
         }
@@ -132,6 +134,7 @@ public final class PowerManager {
         if (s == null) return;
         Player p = Bukkit.getPlayer(id);
         if (p != null) {
+            plugin.powerBar().exit(p);
             runDisableHooks(p, s);
             Items.removeAll(p, Items::isSpecial);
             plugin.telekinesis().drop(p);
@@ -151,9 +154,10 @@ public final class PowerManager {
 
     public void toggle(Player p, Power pw) {
         State s = state(p);
-        if (s == null || !pw.isPassive() || !canUse(p, pw)) return;
+        if (s == null || !pw.isForm() || !canUse(p, pw)) return;
         if (s.enabled.contains(pw.id)) disablePassive(p, pw);
         else enablePassive(p, pw);
+        plugin.powerBar().refresh(p);
     }
 
     public void enablePassive(Player p, Power pw) {
@@ -245,7 +249,7 @@ public final class PowerManager {
             Text.actionBar(p, "<red>You can't use that power.");
             return;
         }
-        if (pw.isPassive()) {
+        if (pw.isForm()) {
             toggle(p, pw);
             Text.actionBar(p, pw.name + ": " + (s.enabled.contains(pw.id) ? "<green>ON" : "<red>OFF"));
             return;
@@ -267,6 +271,7 @@ public final class PowerManager {
         if (ok && !skipCooldown) {
             long cd = (long) (pw.cooldownTicks * 50L * cooldownMultiplier(s));
             if (cd > 0) s.cooldowns.put(id, System.currentTimeMillis() + cd);
+            plugin.powerBar().showCooldown(p, pw, (int) (cd / 50));
         } else if (!ok) {
             Text.actionBar(p, "<gray>" + pw.name + ": <red>no target");
         }
@@ -325,6 +330,7 @@ public final class PowerManager {
             c.set("enabled", new ArrayList<>(s.enabled));
             c.set("selected", s.selected);
             c.set("favorites", s.favorites);
+            c.set("loadout", java.util.Arrays.asList(s.loadout));
         }
     }
 
@@ -342,6 +348,8 @@ public final class PowerManager {
             s.enabled.addAll(c.getStringList("enabled"));
             s.selected = c.getString("selected");
             s.favorites.addAll(c.getStringList("favorites"));
+            List<?> lo = c.getList("loadout");
+            if (lo != null) for (int i = 0; i < Math.min(8, lo.size()); i++) s.loadout[i] = lo.get(i) == null ? null : String.valueOf(lo.get(i));
             states.put(id, s);
             Player p = Bukkit.getPlayer(id);
             if (p != null) reapply(p);

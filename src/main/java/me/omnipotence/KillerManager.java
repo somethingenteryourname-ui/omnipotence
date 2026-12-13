@@ -102,6 +102,12 @@ public final class KillerManager implements Listener {
         return m == null || m == Material.NETHERITE_INGOT ? Material.NETHER_STAR : m;
     }
 
+    /** Weapons the resource pack has a rainbow look for. */
+    private static final Set<String> PACK_LOOKS = new HashSet<>(List.of(
+            "wooden_sword", "stone_sword", "copper_sword", "iron_sword", "golden_sword", "diamond_sword", "netherite_sword",
+            "wooden_axe", "stone_axe", "copper_axe", "iron_axe", "golden_axe", "diamond_axe", "netherite_axe",
+            "mace", "bow", "crossbow"));
+
     private static List<Material> weaponCache;
 
     public static List<Material> weapons() {
@@ -163,6 +169,8 @@ public final class KillerManager implements Listener {
                 "<yellow>Swap hands (F)</yellow> <gray>use selected ability",
                 "<yellow>Sneak + F</yellow> <gray>choose an ability"));
         m.setEnchantmentGlintOverride(true);
+        if (PACK_LOOKS.contains(it.getType().name().toLowerCase())) Items.model(m, "killer/" + it.getType().name().toLowerCase());
+        Items.tooltip(m);
         m.setUnbreakable(true);
         m.addItemFlags(ItemFlag.HIDE_UNBREAKABLE);
         m.getPersistentDataContainer().set(plugin.keys().killer, PersistentDataType.BYTE, (byte) 1);

@@ -159,13 +159,67 @@ public final class Fx {
     public static Location beam(Player p, double range, double step, boolean stopAtWall, Consumer<Location> each) {
         Location start = eye(p).add(dir(p).multiply(0.8));
         Vector d = dir(p).multiply(step);
+        Vector up = Math.abs(d.clone().normalize().getY()) > 0.95 ? new Vector(1, 0, 0) : new Vector(0, 1, 0);
+        Vector s1 = d.clone().normalize().crossProduct(up).normalize();
+        Vector s2 = d.clone().normalize().crossProduct(s1).normalize();
         Location cur = start.clone();
+        double t0 = now();
+        int i = 0;
         for (double t = 0; t < range; t += step) {
             cur.add(d);
             if (stopAtWall && cur.getBlock().getType().isSolid()) break;
             each.accept(cur.clone());
+            if (dramatic() && i++ % 2 == 0) {
+                // a rainbow double helix wrapped around every beam
+                double a = t * 1.3;
+                for (int k = 0; k < 2; k++) {
+                    double aa = a + k * Math.PI;
+                    Vector off = s1.clone().multiply(Math.cos(aa) * 0.55).add(s2.clone().multiply(Math.sin(aa) * 0.55));
+                    dust(cur.clone().add(off), rainbow(t / 18.0 + t0 + k * 0.5), 1.1f, 1, 0);
+                }
+            }
         }
         return cur;
+    }
+
+    // ---------------- drama ----------------
+
+    public static boolean dramatic() {
+        return plugin().getConfig().getBoolean("dramatic-effects", true);
+    }
+
+    public static double scale() {
+        return Math.max(0.2, plugin().getConfig().getDouble("power-scale", 1.5));
+    }
+
+    /** A big colorful blast effect: flash, rainbow shockwave rings, sparks and a deep boom. */
+    public static void burst(Location l, float power) {
+        if (!dramatic() || l.getWorld() == null) return;
+        Location c = l.clone();
+        double maxR = Math.min(28, 2 + power * 1.4);
+        c.getWorld().spawnParticle(Particle.EXPLOSION_EMITTER, c, Math.max(1, (int) (power / 4)), power / 5, power / 6, power / 5, 0);
+        c.getWorld().spawnParticle(Particle.END_ROD, c, (int) (20 + power * 8), 0.3, 0.3, 0.3, 0.25 + power * 0.04);
+        c.getWorld().spawnParticle(Particle.FLAME, c, (int) (10 + power * 5), power / 4, power / 5, power / 4, 0.08);
+        c.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, c, (int) (5 + power * 3), power / 4, power / 5, power / 4, 0.06);
+        dust(c, Color.WHITE, 4f, 20, power / 6);
+        double t0 = now();
+        repeat(10, 1, i -> {
+            double r = maxR * (i + 1) / 10.0;
+            int pts = (int) Math.max(16, r * 7);
+            for (int k = 0; k < pts; k++) {
+                double a = Math.PI * 2 * k / pts;
+                Location ring = c.clone().add(Math.cos(a) * r, 0.2 + (i % 2) * 0.3, Math.sin(a) * r);
+                dust(ring, rainbow(t0 + (double) k / pts + i * 0.05), 2.2f, 1, 0.05);
+            }
+            if (i < 5) {
+                for (int k = 0; k < 10; k++) {
+                    Vector v = new Vector(rng().nextGaussian(), rng().nextGaussian() * 0.7 + 0.6, rng().nextGaussian()).normalize().multiply(r * 0.6);
+                    dust(c.clone().add(v), rainbow(t0 + k / 10.0), 2.6f, 1, 0.1);
+                }
+            }
+        });
+        if (power >= 4) sound(c, Sound.ENTITY_GENERIC_EXPLODE, Math.min(8f, power / 2), 0.5f);
+        if (power >= 8) sound(c, Sound.ENTITY_WARDEN_SONIC_BOOM, Math.min(8f, power / 3), 0.5f);
     }
 
     // ---------------- damage / effects ----------------
@@ -173,6 +227,12 @@ public final class Fx {
     public static void damage(LivingEntity e, double amount, Player source) {
         if (e.isDead()) return;
         e.damage(amount, source);
+        if (dramatic()) {
+            Location at = e.getLocation().add(0, e.getHeight() * 0.6, 0);
+            double t0 = now();
+            for (int k = 0; k < 8; k++) dust(at, rainbow(t0 + k / 8.0), 1.6f, 1, 0.35);
+            e.getWorld().spawnParticle(Particle.CRIT, at, 8, 0.3, 0.3, 0.3, 0.4);
+        }
     }
 
     public static void effect(LivingEntity e, PotionEffectType type, int ticks, int amp) {
@@ -187,17 +247,28 @@ public final class Fx {
         return plugin().getConfig().getBoolean("allow-block-destruction", true);
     }
 
+    /** Scales a power's explosion by power-scale, capped at max-explosion-power. */
     public static float clampPower(float power) {
-        return (float) Math.min(power, plugin().getConfig().getDouble("max-explosion-power", 12));
+        return (float) Math.min(power * scale(), plugin().getConfig().getDouble("max-explosion-size", 24));
     }
 
     public static void explode(Location l, float power, boolean fire, Player source) {
-        l.getWorld().createExplosion(l, clampPower(power), fire, destructionAllowed(), source);
+        float p = clampPower(power);
+        l.getWorld().createExplosion(l, p, fire, destructionAllowed(), source);
+        burst(l, p);
     }
 
     public static void lightning(Location l, Player source) {
         var strike = l.getWorld().strikeLightning(l);
         if (source != null) strike.setCausingPlayer(source);
+        if (dramatic()) {
+            Location g = l.clone();
+            double t0 = now();
+            g.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, g.clone().add(0, 1, 0), 60, 0.6, 1.5, 0.6, 0.4);
+            for (int y = 0; y < 14; y++) dust(g.clone().add(rng().nextDouble(-0.3, 0.3), y, rng().nextDouble(-0.3, 0.3)), rainbow(t0 + y / 14.0), 2f, 1, 0.05);
+            rainbowRing(g, 2.5, 30, 1.8f);
+            g.getWorld().spawnParticle(Particle.FLASH, g.clone().add(0, 1, 0), 1, 0, 0, 0, 0, Color.WHITE);
+        }
     }
 
     /** Can a power delete / move this block? */

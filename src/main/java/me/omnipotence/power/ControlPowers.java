@@ -28,7 +28,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
-import static me.omnipotence.power.Power.Category.CONTROL;
+import static me.omnipotence.power.Power.Category.MIND;
 
 final class ControlPowers {
 
@@ -55,7 +55,7 @@ final class ControlPowers {
 
     static void register(PowerRegistry r) {
 
-        r.add(Power.active("mind_control", "Mind Control", Material.SCULK_SENSOR, CONTROL, 8,
+        r.add(Power.active("mind_control", "Mind Control", Material.SCULK_SENSOR, MIND, 8,
                 "Take over a mob's mind. It fights for you for a minute.", p -> {
                     LivingEntity e = Fx.targetEntity(p, 60);
                     if (!(e instanceof Mob m) || e instanceof Boss) return false;
@@ -70,7 +70,7 @@ final class ControlPowers {
                     return true;
                 }));
 
-        r.add(Power.active("fear", "Aura of Fear", Material.SCULK_SHRIEKER, CONTROL, 12,
+        r.add(Power.active("fear", "Aura of Fear", Material.SCULK_SHRIEKER, MIND, 12,
                 "Every creature near you flees in terror.", p -> {
                     for (LivingEntity e : Fx.nearby(p.getLocation(), 25, p)) {
                         Fx.knock(e, p.getLocation(), 1.8, 0.4);
@@ -82,14 +82,14 @@ final class ControlPowers {
                     return true;
                 }));
 
-        r.add(Power.active("blind_all", "Eclipse", Material.BLACK_CONCRETE, CONTROL, 15,
+        r.add(Power.active("blind_all", "Eclipse", Material.BLACK_CONCRETE, MIND, 15,
                 "Blind every creature within 50 blocks.", p -> {
                     for (LivingEntity e : Fx.nearby(p.getLocation(), 50, p)) Fx.effect(e, PotionEffectType.BLINDNESS, 200, 0);
                     Fx.sound(p.getLocation(), Sound.AMBIENT_CAVE, 3f, 0.5f);
                     return true;
                 }));
 
-        r.add(Power.active("wither_curse", "Wither Curse", Material.WITHER_SKELETON_SKULL, CONTROL, 6,
+        r.add(Power.active("wither_curse", "Wither Curse", Material.WITHER_SKELETON_SKULL, MIND, 6,
                 "Curse a target with strong wither.", p -> {
                     LivingEntity e = Fx.targetEntity(p, 60);
                     if (e == null) return false;
@@ -99,7 +99,7 @@ final class ControlPowers {
                     return true;
                 }));
 
-        r.add(Power.active("shrink_ray", "Shrink Ray", Material.SPIDER_EYE, CONTROL, 6,
+        r.add(Power.active("shrink_ray", "Shrink Ray", Material.SPIDER_EYE, MIND, 6,
                 "Shrink a target to a tiny size for 30 seconds.", p -> {
                     LivingEntity e = Fx.targetEntity(p, 60);
                     if (e == null) return false;
@@ -109,7 +109,7 @@ final class ControlPowers {
                     return true;
                 }));
 
-        r.add(Power.active("grow_ray", "Growth Ray", Material.SLIME_BLOCK, CONTROL, 6,
+        r.add(Power.active("grow_ray", "Growth Ray", Material.SLIME_BLOCK, MIND, 6,
                 "Make a target gigantic for 30 seconds.", p -> {
                     LivingEntity e = Fx.targetEntity(p, 60);
                     if (e == null) return false;
@@ -119,7 +119,7 @@ final class ControlPowers {
                     return true;
                 }));
 
-        r.add(Power.active("polymorph", "Polymorph", Material.WHITE_WOOL, CONTROL, 5,
+        r.add(Power.active("polymorph", "Polymorph", Material.WHITE_WOOL, MIND, 5,
                 "Turn a mob into a harmless animal. Players get shrunk and slowed.", p -> {
                     LivingEntity e = Fx.targetEntity(p, 60);
                     if (e == null || e instanceof Boss) return false;
@@ -142,7 +142,7 @@ final class ControlPowers {
                     return true;
                 }));
 
-        r.add(Power.active("disarm", "Disarm", Material.SHEARS, CONTROL, 10,
+        r.add(Power.active("disarm", "Disarm", Material.SHEARS, MIND, 10,
                 "Rip the weapon out of a target's hands.", p -> {
                     LivingEntity e = Fx.targetEntity(p, 40);
                     if (e == null) return false;
@@ -161,7 +161,7 @@ final class ControlPowers {
                     return true;
                 }));
 
-        r.add(Power.active("confuse", "Confusion", Material.PUFFERFISH, CONTROL, 6,
+        r.add(Power.active("confuse", "Confusion", Material.PUFFERFISH, MIND, 6,
                 "Make everyone near your target dizzy and slow.", p -> {
                     Location t = Fx.targetLoc(p, 60);
                     for (LivingEntity e : Fx.nearby(t, 8, p)) {
@@ -173,7 +173,7 @@ final class ControlPowers {
                     return true;
                 }));
 
-        r.add(Power.active("paralyze", "Paralyze", Material.COBWEB, CONTROL, 10,
+        r.add(Power.active("paralyze", "Paralyze", Material.COBWEB, MIND, 10,
                 "Freeze a target completely for 6 seconds.", p -> {
                     LivingEntity e = Fx.targetEntity(p, 60);
                     if (e == null) return false;
@@ -188,7 +188,7 @@ final class ControlPowers {
                     return true;
                 }));
 
-        r.add(Power.active("levitate_target", "Float", Material.FEATHER, CONTROL, 4,
+        r.add(Power.active("levitate_target", "Float", Material.FEATHER, MIND, 4,
                 "Make a target float helplessly into the air.", p -> {
                     LivingEntity e = Fx.targetEntity(p, 60);
                     if (e == null) return false;
@@ -196,7 +196,7 @@ final class ControlPowers {
                     return true;
                 }));
 
-        r.add(Power.active("life_drain", "Life Drain", Material.REDSTONE_BLOCK, CONTROL, 15,
+        r.add(Power.active("life_drain", "Life Drain", Material.REDSTONE_BLOCK, MIND, 15,
                 "Drain the life from everything around you to heal yourself.", p -> {
                     Fx.sound(p.getLocation(), Sound.ENTITY_ELDER_GUARDIAN_CURSE, 1.5f, 1.5f);
                     Fx.repeat(8, 8, i -> {
@@ -211,7 +211,7 @@ final class ControlPowers {
                     return true;
                 }));
 
-        r.add(Power.active("glass_cage", "Glass Cage", Material.GLASS, CONTROL, 10,
+        r.add(Power.active("glass_cage", "Glass Cage", Material.GLASS, MIND, 10,
                 "Trap a target in an unbreakable-looking glass cage (15s).", p -> {
                     LivingEntity e = Fx.targetEntity(p, 60);
                     if (e == null) return false;
@@ -226,7 +226,7 @@ final class ControlPowers {
                     return true;
                 }));
 
-        r.add(Power.active("obsidian_tomb", "Obsidian Tomb", Material.CRYING_OBSIDIAN, CONTROL, 15,
+        r.add(Power.active("obsidian_tomb", "Obsidian Tomb", Material.CRYING_OBSIDIAN, MIND, 15,
                 "Seal a target inside a dark obsidian tomb (10s).", p -> {
                     LivingEntity e = Fx.targetEntity(p, 60);
                     if (e == null) return false;
@@ -238,7 +238,7 @@ final class ControlPowers {
                     return true;
                 }));
 
-        r.add(Power.active("cleanse_area", "Purge", Material.TOTEM_OF_UNDYING, CONTROL, 30,
+        r.add(Power.active("cleanse_area", "Purge", Material.TOTEM_OF_UNDYING, MIND, 30,
                 "Destroy every hostile monster within 40 blocks.", p -> {
                     int n = 0;
                     for (LivingEntity e : Fx.nearby(p.getLocation(), 40, p)) {

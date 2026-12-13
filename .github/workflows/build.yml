@@ -42,19 +42,30 @@ jobs:
           git commit -m "Build errors from run ${{ github.run_number }}"
           git push -f origin build-logs
 
-      - name: Upload plugin JAR
+      - name: Build the resource packs
+        run: |
+          pip install --quiet pillow
+          python3 tools/make_pack.py
+          (cd resourcepack && zip -qr ../target/Omnipotence-ResourcePack.zip .)
+          (cd resourcepack-chroma-glint && zip -qr ../target/Omnipotence-ChromaGlint-Optional.zip .)
+          sha1sum target/Omnipotence-ResourcePack.zip | cut -d' ' -f1 > target/pack-sha1.txt
+
+      - name: Upload build files
         uses: actions/upload-artifact@v4
         with:
-          name: Omnipotence-Plugin
-          path: target/*.jar
+          name: Omnipotence
+          path: |
+            target/*.jar
+            target/*.zip
 
-      - name: Publish jar as a release
+      - name: Publish a release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="plugin-build-${{ github.run_number }}"
-          gh release create "$TAG" target/Omnipotence-*.jar \
+          SHA1=$(cat target/pack-sha1.txt)
+          gh release create "$TAG" target/Omnipotence-*.jar target/Omnipotence-ResourcePack.zip target/Omnipotence-ChromaGlint-Optional.zip \
             --repo "${{ github.repository }}" \
-            --title "Omnipotence Plugin (build ${{ github.run_number }})" \
-            --notes "Paper 1.21.11 plugin. Put the jar in your server's plugins folder and restart." \
+            --title "Omnipotence (build ${{ github.run_number }})" \
+            --notes "Paper 1.21.11. Put the jar in plugins/. The plugin sends Omnipotence-ResourcePack.zip to players automatically (sha1 $SHA1). ChromaGlint is optional and makes every enchant glint rainbow." \
             --latest

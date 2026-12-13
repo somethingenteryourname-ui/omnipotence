@@ -16,9 +16,9 @@ import java.util.Locale;
 
 public final class OmniCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("start", "stop", "setdays", "status", "powers", "cast", "list",
+    private static final List<String> SUBS = List.of("start", "stop", "status", "powers", "cast", "list", "tracker",
             "trials", "killer", "shards", "reset", "give", "completetrials", "reload", "help");
-    private static final List<String> ADMIN = List.of("start", "stop", "setdays", "reset", "give", "completetrials", "reload");
+    private static final List<String> ADMIN = List.of("start", "stop", "reset", "give", "completetrials", "reload");
 
     private final OmnipotencePlugin plugin;
 
@@ -32,13 +32,13 @@ public final class OmniCommand implements TabExecutor {
         if (admin) {
             s.sendMessage(Text.mm("<yellow>/omni start [player]</yellow> <gray>- make a random (or chosen) online player Omnipotent"));
             s.sendMessage(Text.mm("<yellow>/omni stop</yellow> <gray>- end the event"));
-            s.sendMessage(Text.mm("<yellow>/omni setdays <days></yellow> <gray>- how many Minecraft days the god lasts (now " + plugin.events().durationDays() + ")"));
             s.sendMessage(Text.mm("<yellow>/omni reset</yellow> <gray>- end everything and remove all shard powers"));
             s.sendMessage(Text.mm("<yellow>/omni give <scepter|sigil|killer> [player]</yellow> <gray>- testing items"));
             s.sendMessage(Text.mm("<yellow>/omni completetrials <player></yellow> <gray>- finish someone's trials (testing)"));
             s.sendMessage(Text.mm("<yellow>/omni reload</yellow> <gray>- reload the config"));
         }
-        s.sendMessage(Text.mm("<yellow>/omni status</yellow> <gray>- who is the god and how long is left"));
+        s.sendMessage(Text.mm("<yellow>/omni status</yellow> <gray>- who is the god"));
+        s.sendMessage(Text.mm("<yellow>/omni tracker</yellow> <gray>- get a compass that points to the god"));
         s.sendMessage(Text.mm("<yellow>/omni powers</yellow> <gray>- open the power menu (Omnipotent only)"));
         s.sendMessage(Text.mm("<yellow>/omni list [category]</yellow> <gray>- list every power"));
         s.sendMessage(Text.mm("<yellow>/omni trials</yellow> <gray>- see the trials and how to forge the Omnipotent Killer"));
@@ -70,20 +70,16 @@ public final class OmniCommand implements TabExecutor {
                 if (!ev.isActive()) { Text.send(s, "<gray>There is no Omnipotent right now."); return true; }
                 ev.stop(true);
             }
-            case "setdays" -> {
-                if (args.length < 2) { Text.send(s, "<red>Usage: /omni setdays <days>"); return true; }
-                int days;
-                try { days = Integer.parseInt(args[1]); } catch (NumberFormatException e) { Text.send(s, "<red>That's not a number."); return true; }
-                if (days < 1 || days > 1000) { Text.send(s, "<red>Pick between 1 and 1000 days."); return true; }
-                ev.setDays(days);
-                Text.send(s, "<green>The Omnipotent now lasts <yellow>" + days + "<green> Minecraft days.");
-                if (ev.isActive()) Text.broadcast("<gray>The god's reign was changed to <yellow>" + days + " days<gray>. Time left: <yellow>" + ev.timeLeftText());
+            case "tracker", "compass" -> {
+                if (!(s instanceof Player p)) { Text.send(s, "Players only."); return true; }
+                plugin.presence().giveTracker(p);
+                Text.send(p, "<gray>Hold the <rainbow>God Tracker</rainbow> <gray>to see where the Omnipotent is.");
             }
             case "status" -> {
                 switch (ev.phase()) {
                     case ACTIVE -> {
-                        Text.send(s, "<rainbow>" + Text.esc(ev.omnipotentName()) + "</rainbow> <gray>is Omnipotent. Time left: <yellow>" + ev.timeLeftText()
-                                + " <gray>of " + ev.durationDays() + " days.");
+                        Text.send(s, "<rainbow>" + Text.esc(ev.omnipotentName()) + "</rainbow> <gray>is Omnipotent, and has been for <yellow>" + ev.reignText()
+                                + "<gray>. They stay a god until someone slays them with the Omnipotent Killer.");
                         s.sendMessage(Text.mm("<gray>Godslayer Sigil: " + (ev.sigilCrafted() ? "<green>crafted" : "<red>not crafted")
                                 + " <dark_gray>| <gray>Omnipotent Killer: " + (ev.killerForged() ? "<green>forged" : "<red>not forged")));
                     }
@@ -177,6 +173,7 @@ public final class OmniCommand implements TabExecutor {
                 plugin.reloadConfig();
                 plugin.trials().loadTrials();
                 plugin.killer().registerRecipes();
+                plugin.packSender().prepare();
                 Text.send(s, "<green>Config reloaded.");
             }
             default -> help(s);
@@ -195,7 +192,6 @@ public final class OmniCommand implements TabExecutor {
         if (args.length == 2) {
             switch (sub) {
                 case "start", "completetrials" -> { for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName()); }
-                case "setdays" -> out.addAll(List.of("1", "3", "5", "10", "20"));
                 case "give" -> out.addAll(List.of("scepter", "sigil", "killer"));
                 case "cast" -> { for (Power pw : plugin.registry().all()) out.add(pw.id); }
                 case "list" -> { for (Power.Category c : Power.Category.values()) out.add(c.name().toLowerCase(Locale.ROOT)); }

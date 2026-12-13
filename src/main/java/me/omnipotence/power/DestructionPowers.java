@@ -40,14 +40,15 @@ final class DestructionPowers {
                     Fx.sound(p.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 4f, 0.5f);
                     Location start = Fx.eye(p);
                     Vector d = Fx.dir(p);
-                    Fx.repeat(12, 1, i -> {
+                    Fx.repeat(16, 1, i -> {
                         for (int s = 0; s < 10; s++) {
                             double dist = i * 10 + s + 1;
                             Location l = start.clone().add(d.clone().multiply(dist));
-                            Fx.dust(l, Fx.rainbow(dist / 40.0), 3f, 5, 0.5);
-                            l.getWorld().spawnParticle(Particle.END_ROD, l, 2, 0.6, 0.6, 0.6, 0.02);
-                            if (((int) dist) % 4 == 0) Fx.explode(l, 5f, false, p);
-                            for (LivingEntity e : Fx.nearby(l, 2.5, p)) Fx.damage(e, 30, p);
+                            Fx.dust(l, Fx.rainbow(dist / 40.0), 4f, 10, 1.3);
+                            Fx.dust(l, org.bukkit.Color.WHITE, 2.5f, 4, 0.4);
+                            l.getWorld().spawnParticle(Particle.END_ROD, l, 4, 1.2, 1.2, 1.2, 0.05);
+                            if (((int) dist) % 5 == 0) Fx.explode(l, 6f, false, p);
+                            for (LivingEntity e : Fx.nearby(l, 4.5, p)) Fx.damage(e, 30, p);
                         }
                     });
                     return true;
@@ -114,9 +115,9 @@ final class DestructionPowers {
                         }
                         float max = Fx.clampPower(100);
                         Fx.explode(t, max, true, p);
-                        for (int k = 0; k < 8; k++) {
-                            double a = Math.PI * 2 * k / 8;
-                            Fx.explode(t.clone().add(Math.cos(a) * 9, 0, Math.sin(a) * 9), max * 0.6f, true, p);
+                        for (int ring = 1; ring <= 2; ring++) for (int k = 0; k < 8 * ring; k++) {
+                            double a = Math.PI * 2 * k / (8 * ring);
+                            Fx.explode(t.clone().add(Math.cos(a) * 10 * ring, 0, Math.sin(a) * 10 * ring), max * 0.5f, true, p);
                         }
                         t.getWorld().spawnParticle(Particle.EXPLOSION_EMITTER, t, 10, 4, 4, 4, 0);
                         Fx.repeat(30, 2, h -> {
@@ -125,7 +126,7 @@ final class DestructionPowers {
                             col.getWorld().spawnParticle(Particle.FLAME, col, 8, 1.5, 0.5, 1.5, 0.02);
                             if (h > 22) col.getWorld().spawnParticle(Particle.CLOUD, col, 40, 6, 1, 6, 0.05);
                         });
-                        for (LivingEntity e : Fx.nearby(t, 25, p)) Fx.damage(e, 40, p);
+                        for (LivingEntity e : Fx.nearby(t, 40, p)) Fx.damage(e, 40, p);
                     });
                     return true;
                 }));
@@ -136,7 +137,7 @@ final class DestructionPowers {
                     Fx.repeat(40, 1, i -> {
                         Location top = t.clone().add(0, 40 - i, 0);
                         top.getWorld().spawnParticle(Particle.END_ROD, top, 6, 0.3, 0.3, 0.3, 0.02);
-                        if (i % 4 == 3) Fx.explode(t.clone().add(0, 30 - i * 0.75, 0), 5f, false, p);
+                        if (i % 4 == 3) Fx.explode(t.clone().add(0, 30 - i * 0.75, 0), 7f, false, p);
                     });
                     return true;
                 }));
@@ -152,15 +153,15 @@ final class DestructionPowers {
         r.add(Power.active("meteor_shower", "Meteor Shower", Material.FIRE_CORAL_BLOCK, DESTRUCTION, 25,
                 "A storm of meteors rains down on an area.", p -> {
                     Location t = Fx.targetLoc(p, 150);
-                    Fx.repeat(18, 4, i -> dropMeteor(p, Fx.randomAround(t, 18).add(0, 50 + Fx.rng().nextInt(20), 0), 3f));
+                    Fx.repeat(32, 3, i -> dropMeteor(p, Fx.randomAround(t, 28).add(0, 50 + Fx.rng().nextInt(20), 0), 3.5f));
                     return true;
                 }));
 
         r.add(Power.active("tnt_rain", "TNT Rain", Material.TNT, DESTRUCTION, 20,
                 "It's raining TNT.", p -> {
                     Location t = Fx.targetLoc(p, 120);
-                    Fx.repeat(25, 3, i -> {
-                        Location l = Fx.randomAround(t, 12).add(0, 25, 0);
+                    Fx.repeat(45, 2, i -> {
+                        Location l = Fx.randomAround(t, 18).add(0, 25, 0);
                         l.getWorld().spawn(l, TNTPrimed.class, tnt -> {
                             tnt.setSource(p);
                             tnt.setFuseTicks(60 + Fx.rng().nextInt(30));
@@ -177,8 +178,9 @@ final class DestructionPowers {
                     Location c = b.getLocation();
                     c.getWorld().spawnParticle(Particle.EXPLOSION_EMITTER, c, 6, 3, 2, 3, 0);
                     Fx.sound(c, Sound.ENTITY_GENERIC_EXPLODE, 5f, 0.5f);
-                    if (Fx.destructionAllowed()) for (Block x : Fx.sphere(c, 7, false)) if (Fx.breakable(x)) x.setType(Material.AIR, false);
-                    for (LivingEntity e : Fx.nearby(c, 9, p)) { Fx.damage(e, 18, p); Fx.knock(e, c, 1.5, 1); }
+                    if (Fx.destructionAllowed()) for (Block x : Fx.sphere(c, 11, false)) if (Fx.breakable(x)) x.setType(Material.AIR, false);
+                    Fx.burst(c, 14f);
+                    for (LivingEntity e : Fx.nearby(c, 14, p)) { Fx.damage(e, 18, p); Fx.knock(e, c, 1.5, 1); }
                     return true;
                 }));
 
@@ -190,7 +192,7 @@ final class DestructionPowers {
                         Fx.sound(c, Sound.BLOCK_ANVIL_LAND, 1f, 0.3f);
                         if (Fx.destructionAllowed()) {
                             for (int k = 0; k < 8; k++) {
-                                Block top = c.getWorld().getHighestBlockAt(Fx.randomAround(c, 20));
+                                Block top = c.getWorld().getHighestBlockAt(Fx.randomAround(c, 32));
                                 if (!Fx.breakable(top) || top.getLocation().distance(p.getLocation()) < 3) continue;
                                 Material m = top.getType();
                                 top.setType(Material.AIR, false);
@@ -200,7 +202,7 @@ final class DestructionPowers {
                                 fb.setVelocity(new Vector(Fx.rng().nextDouble(-0.3, 0.3), 0.6 + Fx.rng().nextDouble() * 0.6, Fx.rng().nextDouble(-0.3, 0.3)));
                             }
                         }
-                        for (LivingEntity e : Fx.nearby(c, 20, p)) {
+                        for (LivingEntity e : Fx.nearby(c, 32, p)) {
                             if (!e.isOnGround()) continue;
                             Fx.damage(e, 3, p);
                             e.setVelocity(e.getVelocity().add(new Vector(Fx.rng().nextDouble(-0.3, 0.3), 0.45, Fx.rng().nextDouble(-0.3, 0.3))));
@@ -215,9 +217,10 @@ final class DestructionPowers {
                     Location c = p.getLocation();
                     Set<LivingEntity> hit = new HashSet<>();
                     Fx.sound(c, Sound.ENTITY_WIND_CHARGE_WIND_BURST, 3f, 0.5f);
-                    Fx.repeat(16, 1, i -> {
+                    Fx.repeat(26, 1, i -> {
                         double rad = i + 1;
                         Fx.ring(c, rad, Particle.CLOUD, (int) (rad * 8));
+                        Fx.rainbowRing(c.clone().add(0, 0.6, 0), rad, (int) (rad * 6), 2f);
                         for (LivingEntity e : Fx.nearby(c, rad + 1, p)) {
                             if (e.getLocation().distance(c) < rad - 1.5 || !hit.add(e)) continue;
                             Fx.damage(e, 8, p);
@@ -342,9 +345,9 @@ final class DestructionPowers {
                     Fx.repeat(40, 2, i -> {
                         for (int y = 0; y < 50; y += 2) Fx.dust(t.clone().add(0, y, 0), Fx.rainbow(y / 50.0 + i / 20.0), 2.5f, 2, 0.6);
                         t.getWorld().spawnParticle(Particle.LAVA, t, 6, 1.5, 0.2, 1.5, 0);
-                        for (LivingEntity e : Fx.nearby(t, 4, p)) { Fx.damage(e, 6, p); e.setFireTicks(80); }
+                        for (LivingEntity e : Fx.nearby(t, 7, p)) { Fx.damage(e, 6, p); e.setFireTicks(80); }
                         if (Fx.destructionAllowed() && i % 4 == 0) {
-                            for (Block b : Fx.sphere(t.clone().subtract(0, i / 4.0 + 1, 0), 2, false)) {
+                            for (Block b : Fx.sphere(t.clone().subtract(0, i / 4.0 + 1, 0), 4, false)) {
                                 if (!Fx.breakable(b)) continue;
                                 b.setType(Fx.rng().nextInt(4) == 0 ? Material.MAGMA_BLOCK : Material.AIR, false);
                             }

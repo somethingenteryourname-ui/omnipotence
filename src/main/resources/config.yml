@@ -2,25 +2,30 @@
 #  OMNIPOTENCE  -  Paper 1.21.11
 # ============================================
 
-# How many Minecraft days the Omnipotent keeps their powers.
-# (1 Minecraft day = 24000 ticks = 20 real minutes. Sleeping through the night counts.)
-# Change it in game with: /omni setdays <days>
-duration-days: 10
-
-# Pause the countdown while the Omnipotent is offline (so they still get all their days).
-pause-when-offline: true
+# The Omnipotent stays a god FOREVER - until someone kills them with the Omnipotent Killer
+# (or an op runs /omni stop).
 
 # Can the Omnipotent's powers break blocks? (explosions, earth ripping, disintegration...)
 allow-block-destruction: true
 
+# Makes every power's explosions bigger. 1.0 = normal, 1.5 = 50% bigger, 2.0 = double.
+power-scale: 1.5
+
 # Biggest explosion power any power can make (TNT = 4).
-max-explosion-power: 12
+max-explosion-size: 24
+
+# Extra rainbow shockwaves, flashes and spirals on explosions, lightning, beams and hits.
+dramatic-effects: true
+
+# The halo, wings and rainbow sigil around the Omnipotent. Everyone else sees it - the god doesn't,
+# so it never blocks their view.
+aura: true
 
 # Multiplies every power cooldown for the Omnipotent (0.5 = half cooldowns).
 omnipotent-cooldown-multiplier: 1.0
 
-# Powers turned on automatically when someone becomes Omnipotent.
-auto-enable-passives:
+# Forms switched on automatically when someone becomes Omnipotent.
+auto-enable-forms:
   - invincibility
   - flight
 
@@ -70,9 +75,19 @@ shatter:
     - summon_all
     - freeze_time
     - world_storm
+    - time_stop
+    - avatar
+    - summon_wither
 
-# When the time runs out without the Omnipotent being slain, also shatter the power?
-shatter-on-timeout: false
+# ---------- Resource pack (power icons, rainbow Killer, Scepter, tooltips) ----------
+resource-pack:
+  # Use the custom looks from the Omnipotence resource pack.
+  # Turn this OFF if your players won't have the pack (they'd see purple/black boxes instead).
+  custom-models: true
+  # The plugin sends this pack to everyone who joins. Leave empty to not send anything.
+  url: "https://github.com/somethingenteryourname-ui/omnipotence/releases/latest/download/Omnipotence-ResourcePack.zip"
+  # Kick players who decline the pack?
+  required: false
 
 messages:
   prefix: "<gradient:#ff4fd8:#4fd2ff><bold>OMNIPOTENCE</bold></gradient> <dark_gray>»</dark_gray> "

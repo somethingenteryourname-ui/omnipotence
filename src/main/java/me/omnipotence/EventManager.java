@@ -4,7 +4,6 @@ import me.omnipotence.power.MovementPowers;
 import me.omnipotence.power.Power;
 import me.omnipotence.power.PowerManager;
 import me.omnipotence.power.WorldPowers;
-import net.kyori.adventure.bossbar.BossBar;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Particle;
@@ -26,22 +25,18 @@ public final class EventManager {
 
     public enum Phase { IDLE, ACTIVE, SHATTERED }
 
-    public static final long TICKS_PER_DAY = 24000L;
-
     private final OmnipotencePlugin plugin;
     private final File dataFile;
 
     private Phase phase = Phase.IDLE;
     private UUID omnipotent;
     private String omniName = "?";
-    private long elapsedTicks;
+    private long startedAt;
     private String eventId = "none";
     private boolean sigilCrafted;
     private boolean killerForged;
     private final List<String> shardPool = new ArrayList<>();
 
-    private final BossBar bar = BossBar.bossBar(Text.mm(""), 1f, BossBar.Color.PURPLE, BossBar.Overlay.NOTCHED_10);
-    private boolean barShown;
 
     public EventManager(OmnipotencePlugin plugin) {
         this.plugin = plugin;
@@ -68,34 +63,15 @@ public final class EventManager {
         return phase == Phase.ACTIVE && omnipotent != null ? Bukkit.getPlayer(omnipotent) : null;
     }
 
-    public int durationDays() {
-        return Math.max(1, plugin.getConfig().getInt("duration-days", 10));
-    }
-
-    public long durationTicks() {
-        return durationDays() * TICKS_PER_DAY;
-    }
-
-    public long ticksLeft() {
-        return Math.max(0, durationTicks() - elapsedTicks);
-    }
-
-    public String timeLeftText() {
-        if (phase != Phase.ACTIVE) return "-";
-        long left = ticksLeft();
-        long days = left / TICKS_PER_DAY;
-        long hours = (left % TICKS_PER_DAY) / 1000;
-        return days + "d " + hours + "h";
+    /** How long the current god has reigned, e.g. "2h 14m". */
+    public String reignText() {
+        if (phase != Phase.ACTIVE || startedAt == 0) return "-";
+        long mins = (System.currentTimeMillis() - startedAt) / 60000;
+        long d = mins / 1440, h = (mins % 1440) / 60, m = mins % 60;
+        return (d > 0 ? d + "d " : "") + h + "h " + m + "m";
     }
 
     // ---------------- lifecycle ----------------
-
-    public void setDays(int days) {
-        plugin.getConfig().set("duration-days", Math.max(1, days));
-        plugin.saveConfig();
-        updateBar();
-        if (phase == Phase.ACTIVE && elapsedTicks >= durationTicks()) timeout();
-    }
 
     /** Starts the event. chosen may be null to pick a random online player. */
     public Player start(Player chosen) {
@@ -112,7 +88,7 @@ public final class EventManager {
         phase = Phase.ACTIVE;
         omnipotent = chosen.getUniqueId();
         omniName = chosen.getName();
-        elapsedTicks = 0;
+        startedAt = System.currentTimeMillis();
         eventId = UUID.randomUUID().toString().substring(0, 8);
         sigilCrafted = false;
         killerForged = false;
@@ -132,11 +108,9 @@ public final class EventManager {
                 Text.title(p, "<rainbow><bold>" + Text.esc(god.getName()), "<gray>has become <light_purple>OMNIPOTENT", 10, 80, 20);
             }
         }
-        Text.broadcast("<white>" + Text.esc(god.getName()) + " <gray>has been granted the power of <rainbow><bold>OMNIPOTENCE</bold></rainbow> <gray>for <yellow>"
-                + durationDays() + " Minecraft days<gray>.");
-        Text.broadcast("<gray>Only the <rainbow>Omnipotent Killer</rainbow> <gray>can stop them. Type <yellow>/omni trials</yellow> <gray>to learn how to forge it.");
-        showBarToAll();
-        updateBar();
+        Text.broadcast("<white>" + Text.esc(god.getName()) + " <gray>has been granted the power of <rainbow><bold>OMNIPOTENCE</bold></rainbow><gray>. "
+                + "They keep it <red>forever</red> <gray>- unless someone kills them with the <rainbow>Omnipotent Killer</rainbow><gray>.");
+        Text.broadcast("<gray>Type <yellow>/omni trials</yellow> <gray>to learn how to forge the Killer, and <yellow>/omni tracker</yellow> <gray>for a compass that hunts the god.");
         save();
         return god;
     }
@@ -149,7 +123,6 @@ public final class EventManager {
             plugin.powers().revoke(omnipotent);
         }
         WorldPowers.unfreezeAll();
-        hideBar();
         if (announce && phase == Phase.ACTIVE) Text.broadcast("<gray>The Omnipotence event was ended by an admin.");
         phase = Phase.IDLE;
         omnipotent = null;
@@ -165,18 +138,6 @@ public final class EventManager {
         save();
     }
 
-    private void timeout() {
-        Text.broadcast("<white>" + Text.esc(omniName) + " <gray>survived all <yellow>" + durationDays()
-                + " days <gray>as the Omnipotent. Their power fades...");
-        Text.titleAll("<gray>The god's time is over", "<white>" + Text.esc(omniName) + " <gray>was never defeated", 10, 70, 20);
-        if (plugin.getConfig().getBoolean("shatter-on-timeout", false)) {
-            Player p = omnipotentPlayer();
-            shatter(null, p != null ? p.getLocation() : null);
-        } else {
-            stop(false);
-        }
-    }
-
     /** The Omnipotent was slain by the Killer: their power is split among every player. */
     public void shatter(Player slayer, Location where) {
         if (phase != Phase.ACTIVE) return;
@@ -187,7 +148,6 @@ public final class EventManager {
             plugin.powers().revoke(omnipotent);
         }
         WorldPowers.unfreezeAll();
-        hideBar();
         omnipotent = null;
 
         if (where != null) {
@@ -243,58 +203,10 @@ public final class EventManager {
     // ---------------- ticking ----------------
 
     public void start() {
-        Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::save, 20L * 60, 20L * 60);
     }
 
-    private void tick() {
-        if (phase != Phase.ACTIVE) return;
-        Player god = omnipotentPlayer();
-        boolean pause = plugin.getConfig().getBoolean("pause-when-offline", true);
-        if (god != null || !pause) elapsedTicks += 20;
-        if (elapsedTicks >= durationTicks()) {
-            timeout();
-            return;
-        }
-        updateBar();
-        if (god != null) {
-            PowerManager.State s = plugin.powers().state(god);
-            Power sel = s == null ? null : plugin.registry().get(s.selected);
-            if (Items.isScepter(god.getInventory().getItemInMainHand()) && sel != null) {
-                long cd = plugin.powers().cooldownLeft(god, sel.id);
-                Text.actionBar(god, "<rainbow>✦</rainbow> <white>" + sel.name + (cd > 0 ? " <red>" + String.format("%.1f", cd / 1000.0) + "s" : " <green>READY")
-                        + " <dark_gray>| <gray>" + timeLeftText() + " left");
-            }
-        }
-    }
-
-    /** Sleeping through the night counts towards the event's days. */
-    public void onNightSkip(long amount) {
-        if (phase == Phase.ACTIVE && amount > 0) elapsedTicks += amount;
-    }
-
-    private void updateBar() {
-        if (phase != Phase.ACTIVE) return;
-        float prog = (float) Math.max(0, Math.min(1, ticksLeft() / (double) durationTicks()));
-        bar.progress(prog);
-        Player god = omnipotentPlayer();
-        bar.name(Text.mm("<rainbow><bold>" + Text.esc(omniName) + "</bold></rainbow> <white>is OMNIPOTENT <dark_gray>• <yellow>"
-                + timeLeftText() + " left" + (god == null ? " <gray>(offline, paused)" : "")
-                + (killerForged ? " <dark_gray>• <rainbow>The Killer has been forged</rainbow>" : "")));
-    }
-
-    private void showBarToAll() {
-        barShown = true;
-        for (Player p : Bukkit.getOnlinePlayers()) p.showBossBar(bar);
-    }
-
-    private void hideBar() {
-        barShown = false;
-        for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
-    }
-
     public void onJoin(Player p) {
-        if (barShown) p.showBossBar(bar);
         if (p.getUniqueId().equals(omnipotent)) omniName = p.getName();
         if (plugin.powers().state(p) != null) {
             plugin.powers().reapply(p);
@@ -310,13 +222,14 @@ public final class EventManager {
         y.set("phase", phase.name());
         y.set("omnipotent", omnipotent == null ? null : omnipotent.toString());
         y.set("omni-name", omniName);
-        y.set("elapsed-ticks", elapsedTicks);
+        y.set("started-at", startedAt);
         y.set("event-id", eventId);
         y.set("sigil-crafted", sigilCrafted);
         y.set("killer-forged", killerForged);
         y.set("shard-pool", shardPool);
         plugin.powers().save(y.createSection("powers"));
         plugin.trials().save(y.createSection("trials"));
+        plugin.powerBar().save(y.createSection("power-mode"));
         try {
             plugin.getDataFolder().mkdirs();
             y.save(dataFile);
@@ -336,7 +249,7 @@ public final class EventManager {
         String o = y.getString("omnipotent");
         omnipotent = o == null ? null : UUID.fromString(o);
         omniName = y.getString("omni-name", "?");
-        elapsedTicks = y.getLong("elapsed-ticks");
+        startedAt = y.getLong("started-at", System.currentTimeMillis());
         eventId = y.getString("event-id", "none");
         sigilCrafted = y.getBoolean("sigil-crafted");
         killerForged = y.getBoolean("killer-forged");
@@ -345,9 +258,6 @@ public final class EventManager {
         if (phase == Phase.ACTIVE && omnipotent == null) phase = Phase.IDLE;
         plugin.powers().load(y.getConfigurationSection("powers"));
         plugin.trials().load(y.getConfigurationSection("trials"));
-        if (phase == Phase.ACTIVE) {
-            showBarToAll();
-            updateBar();
-        }
+        plugin.powerBar().load(y.getConfigurationSection("power-mode"));
     }
 }

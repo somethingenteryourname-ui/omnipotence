@@ -3,3 +3,6 @@ target/
 *.iml
 .vscode/
 .DS_Store
+tools/icon-sheet.png
+resourcepack/
+resourcepack-chroma-glint/

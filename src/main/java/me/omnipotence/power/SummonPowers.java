@@ -159,35 +159,5 @@ public final class SummonPowers {
                     return true;
                 }));
 
-        r.add(Power.active("chicken_storm", "Chicken Storm", Material.EGG, SUMMONS, 10,
-                "It's raining chickens. Don't ask.", p -> {
-                    Location t = Fx.targetLoc(p, 80);
-                    Fx.repeat(30, 2, i -> {
-                        Location l = Fx.randomAround(t, 8).add(0, 15, 0);
-                        Chicken c = l.getWorld().spawn(l, Chicken.class);
-                        Fx.later(400, () -> { if (c.isValid()) c.remove(); });
-                    });
-                    Fx.sound(t, Sound.ENTITY_ITEM_PICKUP, 3f, 0.5f);
-                    return true;
-                }));
-
-        r.add(Power.active("fireworks_show", "Fireworks Show", Material.FIREWORK_STAR, SUMMONS, 10,
-                "Celebrate your greatness with a fireworks show.", p -> {
-                    Location c = p.getLocation();
-                    Fx.repeat(25, 4, i -> {
-                        Location l = Fx.randomAround(c, 10).add(0, 1, 0);
-                        l.getWorld().spawn(l, Firework.class, fw -> {
-                            FireworkMeta m = fw.getFireworkMeta();
-                            m.addEffect(FireworkEffect.builder()
-                                    .withColor(Fx.rainbow(Fx.rng().nextDouble()), Fx.rainbow(Fx.rng().nextDouble()))
-                                    .withFade(Color.WHITE)
-                                    .with(FireworkEffect.Type.values()[Fx.rng().nextInt(FireworkEffect.Type.values().length)])
-                                    .flicker(true).trail(true).build());
-                            m.setPower(1 + Fx.rng().nextInt(2));
-                            fw.setFireworkMeta(m);
-                        });
-                    });
-                    return true;
-                }));
     }
 }

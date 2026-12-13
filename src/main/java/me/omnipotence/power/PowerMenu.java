@@ -1,46 +1,31 @@
 package me.omnipotence.power;
 
+import io.papermc.paper.dialog.Dialog;
+import io.papermc.paper.registry.data.dialog.ActionButton;
+import io.papermc.paper.registry.data.dialog.DialogBase;
+import io.papermc.paper.registry.data.dialog.action.DialogAction;
+import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import io.papermc.paper.registry.data.dialog.type.DialogType;
+import me.omnipotence.Items;
 import me.omnipotence.OmnipotencePlugin;
 import me.omnipotence.Text;
+import net.kyori.adventure.text.event.ClickCallback;
 import org.bukkit.Bukkit;
-import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
-import org.bukkit.event.inventory.ClickType;
-import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryDragEvent;
-import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.InventoryHolder;
-import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
-/** The Omnipotent's power menu: pages of every power, filter by category. */
+/**
+ * The Omnipotent's power menu, built from Minecraft's native dialog screens:
+ * Home → Category (every power with its icon, name and what it does) → Power (equip to a slot, cast, switch on/off).
+ */
 public final class PowerMenu implements Listener {
-
-    private static final int PER_PAGE = 45;
-
-    public static final class Holder implements InventoryHolder {
-        final int page;
-        final Power.Category category; // null = all
-        final List<Power> shown = new ArrayList<>();
-        Inventory inv;
-
-        Holder(int page, Power.Category category) {
-            this.page = page;
-            this.category = category;
-        }
-
-        @Override
-        public Inventory getInventory() {
-            return inv;
-        }
-    }
 
     private final OmnipotencePlugin plugin;
 
@@ -48,161 +33,171 @@ public final class PowerMenu implements Listener {
         this.plugin = plugin;
     }
 
-    public void open(Player p) {
-        open(p, 0, null);
+    // ---------------- helpers ----------------
+
+    private static final ClickCallback.Options OPTS = ClickCallback.Options.builder()
+            .uses(ClickCallback.UNLIMITED_USES).lifetime(Duration.ofMinutes(15)).build();
+
+    private DialogAction act(Consumer<Player> run) {
+        return DialogAction.customClick((response, audience) -> {
+            if (audience instanceof Player p) Bukkit.getScheduler().runTask(plugin, () -> { if (p.isOnline()) run.accept(p); });
+        }, OPTS);
     }
 
-    private void open(Player p, int page, Power.Category cat) {
+    private ActionButton button(String label, String tooltip, int width, Consumer<Player> run) {
+        return ActionButton.create(Text.mm(label), tooltip == null ? null : Text.mm(tooltip), width, act(run));
+    }
+
+    private void show(Player p, String title, List<DialogBody> body, List<ActionButton> buttons, ActionButton exit, int columns) {
+        DialogBase base = DialogBase.builder(Text.mm(title))
+                .canCloseWithEscape(true)
+                .afterAction(DialogBase.DialogAfterAction.CLOSE)
+                .body(body)
+                .build();
+        Dialog dialog = Dialog.create(b -> b.empty().base(base).type(DialogType.multiAction(buttons, exit, columns)));
+        p.showDialog(dialog);
+    }
+
+    private DialogBody text(String mini, int width) {
+        return DialogBody.plainMessage(Text.mm(mini), width);
+    }
+
+    private PowerManager.State god(Player p) {
         PowerManager.State s = plugin.powers().state(p);
         if (s == null || !s.omnipotent) {
             Text.send(p, "<red>Only the Omnipotent can open the power menu.");
-            return;
+            return null;
         }
-        List<Power> list = new ArrayList<>();
-        for (Power pw : plugin.registry().byCategory(cat)) if (!plugin.powers().isDisabledInConfig(pw.id)) list.add(pw);
-        int pages = Math.max(1, (list.size() + PER_PAGE - 1) / PER_PAGE);
-        page = Math.max(0, Math.min(page, pages - 1));
-
-        Holder h = new Holder(page, cat);
-        String title = "<dark_gray>Powers » " + (cat == null ? "<rainbow>All</rainbow>" : cat.color + cat.display)
-                + " <dark_gray>(" + (page + 1) + "/" + pages + ")";
-        Inventory inv = Bukkit.createInventory(h, 54, Text.mm(title));
-        h.inv = inv;
-
-        for (int i = 0; i < PER_PAGE; i++) {
-            int idx = page * PER_PAGE + i;
-            if (idx >= list.size()) break;
-            Power pw = list.get(idx);
-            h.shown.add(pw);
-            inv.setItem(i, icon(p, s, pw));
-        }
-
-        inv.setItem(45, button(Material.ARROW, "<yellow>« Previous page", "<gray>Page " + (page + 1) + " of " + pages));
-        inv.setItem(46, button(cat == null ? Material.NETHER_STAR : cat.icon, "<aqua>Category: " + (cat == null ? "<rainbow>All</rainbow>" : cat.color + cat.display),
-                "<gray>Left-click: next category", "<gray>Right-click: previous category"));
-        inv.setItem(47, button(Material.BARRIER, "<red>Turn off all passives", "<gray>Switch every passive power off."));
-        long on = s.enabled.size();
-        Power sel = plugin.registry().get(s.selected);
-        inv.setItem(49, button(Material.NETHER_STAR, "<rainbow><bold>You are Omnipotent</bold></rainbow>",
-                "<gray>Selected power: <white>" + (sel == null ? "none" : sel.name),
-                "<gray>Passives on: <green>" + on,
-                "<gray>Total powers: <yellow>" + plugin.registry().all().size(),
-                "<gray>Time left: <yellow>" + plugin.events().timeLeftText(),
-                "",
-                "<dark_gray>Left-click a power: toggle / select",
-                "<dark_gray>Right-click an active power: ★ favorite",
-                "<dark_gray>Shift-click an active power: cast now"));
-        List<String> favLines = new ArrayList<>();
-        favLines.add("<gray>Swap hands (F) with the Scepter");
-        favLines.add("<gray>cycles through these:");
-        for (String f : s.favorites) {
-            Power fp = plugin.registry().get(f);
-            if (fp != null) favLines.add("<yellow>★ <white>" + fp.name);
-        }
-        inv.setItem(51, button(Material.GOLD_NUGGET, "<gold>Favorites (" + s.favorites.size() + "/9)", favLines.toArray(new String[0])));
-        inv.setItem(53, button(Material.ARROW, "<yellow>Next page »", "<gray>Page " + (page + 1) + " of " + pages));
-
-        p.openInventory(inv);
+        return s;
     }
 
-    private ItemStack button(Material m, String name, String... lore) {
-        ItemStack it = new ItemStack(m);
-        ItemMeta meta = it.getItemMeta();
-        meta.displayName(Text.item(name));
-        meta.lore(Text.lore(lore));
-        meta.addItemFlags(ItemFlag.values());
-        it.setItemMeta(meta);
-        return it;
+    private int slotOf(PowerManager.State s, String id) {
+        for (int i = 0; i < 8; i++) if (id.equals(s.loadout[i])) return i;
+        return -1;
     }
 
-    private ItemStack icon(Player p, PowerManager.State s, Power pw) {
-        ItemStack it = new ItemStack(pw.icon);
-        ItemMeta meta = it.getItemMeta();
-        boolean passive = pw.isPassive();
-        boolean on = passive && s.enabled.contains(pw.id);
-        boolean selected = !passive && pw.id.equals(s.selected);
-        boolean fav = s.favorites.contains(pw.id);
-        String name = pw.category.color + "<bold>" + pw.name + "</bold>"
-                + (on ? " <green>[ON]" : "") + (selected ? " <aqua>[SELECTED]" : "") + (fav ? " <yellow>★" : "");
-        meta.displayName(Text.item(name));
-        List<String> lore = new ArrayList<>();
-        lore.add("<gray>" + pw.description);
-        lore.add("");
-        lore.add("<dark_gray>" + pw.category.display + " • " + (passive ? "Passive" : "Active"));
-        if (!passive) {
-            long cd = (long) (pw.cooldownTicks / 20.0 * plugin.powers().cooldownMultiplier(s));
-            lore.add("<dark_gray>Cooldown: " + cd + "s");
-            long left = plugin.powers().cooldownLeft(p, pw.id);
-            if (left > 0) lore.add("<red>Recharging: " + String.format("%.1f", left / 1000.0) + "s");
-            lore.add("");
-            lore.add("<yellow>Click <gray>to select • <yellow>Right-click <gray>favorite • <yellow>Shift <gray>cast");
+    private List<Power> visible(Power.Category c) {
+        List<Power> out = new ArrayList<>();
+        for (Power pw : plugin.registry().byCategory(c)) if (!plugin.powers().isDisabledInConfig(pw.id)) out.add(pw);
+        return out;
+    }
+
+    private String status(PowerManager.State s, Power pw) {
+        StringBuilder sb = new StringBuilder();
+        int slot = slotOf(s, pw.id);
+        if (slot >= 0) sb.append(" <aqua>[Key ").append(slot + 1).append("]");
+        if (pw.isForm() && s.enabled.contains(pw.id)) sb.append(" <green>[ON]");
+        return sb.toString();
+    }
+
+    // ---------------- screens ----------------
+
+    public void open(Player p) {
+        home(p);
+    }
+
+    public void home(Player p) {
+        PowerManager.State s = god(p);
+        if (s == null) return;
+        List<DialogBody> body = new ArrayList<>();
+        body.add(text("<rainbow><bold>✦ YOU ARE OMNIPOTENT ✦</bold></rainbow>", 300));
+        body.add(text("<gray>Pick a category, choose a power, and put it in one of your <white>8 power slots<gray>. "
+                + "Then hold the Scepter and press <yellow>F</yellow> <gray>for <white>Power Mode<gray>: keys <yellow>1-8</yellow> "
+                + "<gray>fire your powers instantly. Press <yellow>F</yellow> <gray>again to get your hotbar back.", 300));
+        StringBuilder lo = new StringBuilder("<white><bold>Your power slots</bold>\n");
+        for (int i = 0; i < 8; i++) {
+            Power pw = plugin.registry().get(s.loadout[i]);
+            lo.append("<yellow>").append(i + 1).append(" ▸ ").append(pw == null ? "<dark_gray>empty" : pw.category.color + pw.name).append("\n");
+        }
+        body.add(text(lo.toString().trim(), 220));
+        body.add(text("<gray>Forms switched on: <green>" + s.enabled.size() + " <dark_gray>• <gray>Powers: <yellow>" + plugin.registry().all().size(), 300));
+
+        List<ActionButton> buttons = new ArrayList<>();
+        for (Power.Category c : Power.Category.values()) {
+            int n = visible(c).size();
+            if (n == 0) continue;
+            buttons.add(button(c.color + "<bold>" + c.display + "</bold> <gray>(" + n + ")", null, 150, pl -> category(pl, c)));
+        }
+        buttons.add(button("<yellow>Clear all slots", "<gray>Empty all 8 power slots", 150, pl -> {
+            PowerManager.State st = plugin.powers().state(pl);
+            if (st != null) java.util.Arrays.fill(st.loadout, null);
+            plugin.powerBar().refresh(pl);
+            home(pl);
+        }));
+        buttons.add(button("<red>Turn off all forms", "<gray>Switch every Form off", 150, pl -> {
+            plugin.powers().disableAllPassives(pl);
+            plugin.powerBar().refresh(pl);
+            home(pl);
+        }));
+        show(p, "<rainbow>Omnipotence</rainbow>", body, buttons, button("<gray>Close", null, 100, pl -> { }), 2);
+    }
+
+    public void category(Player p, Power.Category c) {
+        PowerManager.State s = god(p);
+        if (s == null) return;
+        List<Power> list = visible(c);
+        List<DialogBody> body = new ArrayList<>();
+        body.add(text(c.color + "<bold>" + c.display + "</bold> <gray>— every power is listed here. Use the buttons at the bottom to equip one.", 300));
+        for (Power pw : list) {
+            ItemStack icon = Items.powerIcon(pw, -1, pw.isForm() && s.enabled.contains(pw.id));
+            String desc = c.color + "<bold>" + pw.name + "</bold>" + status(s, pw) + "\n<gray>" + pw.description
+                    + (pw.isForm() ? " <dark_gray>(Form)" : " <dark_gray>(" + pw.cooldownTicks / 20 + "s)");
+            body.add(DialogBody.item(icon).description(DialogBody.plainMessage(Text.mm(desc), 260)).showTooltip(true).width(16).height(16).build());
+        }
+        List<ActionButton> buttons = new ArrayList<>();
+        for (Power pw : list) {
+            String label = c.color + pw.name + status(s, pw);
+            buttons.add(button(label, "<gray>" + pw.description, 150, pl -> power(pl, pw)));
+        }
+        show(p, c.color + c.display, body, buttons, button("<gray>« Back", null, 100, this::home), 2);
+    }
+
+    public void power(Player p, Power pw) {
+        PowerManager.State s = god(p);
+        if (s == null) return;
+        int slot = slotOf(s, pw.id);
+        boolean on = pw.isForm() && s.enabled.contains(pw.id);
+        List<DialogBody> body = new ArrayList<>();
+        String info = pw.category.color + "<bold>" + pw.name + "</bold>" + status(s, pw) + "\n<white>" + pw.description + "\n\n<dark_gray>"
+                + pw.category.display + " • " + (pw.isForm() ? "Form — stays on until you switch it off" : "Cooldown: "
+                + (long) (pw.cooldownTicks / 20.0 * plugin.powers().cooldownMultiplier(s)) + " seconds");
+        body.add(DialogBody.item(Items.powerIcon(pw, -1, on)).description(DialogBody.plainMessage(Text.mm(info), 260))
+                .showTooltip(false).width(32).height(32).build());
+        body.add(text("<gray>Choose a slot for this power, then use it with that number key in Power Mode:", 300));
+
+        List<ActionButton> buttons = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            final int idx = i;
+            Power there = plugin.registry().get(s.loadout[i]);
+            String label = (i == slot ? "<aqua><bold>" : "<yellow>") + "Slot " + (i + 1);
+            String tip = there == null ? "<gray>Empty" : "<gray>Currently: <white>" + there.name;
+            buttons.add(button(label, tip, 70, pl -> {
+                PowerManager.State st = plugin.powers().state(pl);
+                if (st == null) return;
+                for (int k = 0; k < 8; k++) if (pw.id.equals(st.loadout[k])) st.loadout[k] = null;
+                st.loadout[idx] = pw.id;
+                plugin.powerBar().refresh(pl);
+                pl.playSound(pl.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.4f);
+                Text.actionBar(pl, "<white>" + pw.name + " <gray>→ key <yellow>" + (idx + 1));
+                power(pl, pw);
+            }));
+        }
+        if (pw.isForm()) {
+            buttons.add(button(on ? "<red><bold>Switch OFF" : "<green><bold>Switch ON", null, 140, pl -> {
+                plugin.powers().toggle(pl, pw);
+                power(pl, pw);
+            }));
         } else {
-            lore.add("");
-            lore.add(on ? "<green>● ON <gray>— click to turn off" : "<red>● OFF <gray>— click to turn on");
+            buttons.add(button("<gold><bold>Use it now", "<gray>Closes the menu and casts it", 140, pl -> plugin.powers().cast(pl, pw.id)));
         }
-        meta.lore(Text.lore(lore.toArray(new String[0])));
-        if (on || selected) meta.setEnchantmentGlintOverride(true);
-        meta.addItemFlags(ItemFlag.values());
-        it.setItemMeta(meta);
-        return it;
-    }
-
-    private Power.Category cycle(Power.Category cur, int dir) {
-        Power.Category[] all = Power.Category.values();
-        int idx = cur == null ? -1 : cur.ordinal();
-        idx += dir;
-        if (idx >= all.length) return null;
-        if (idx < -1) idx = all.length - 1;
-        return idx == -1 ? null : all[idx];
-    }
-
-    @EventHandler
-    public void onClick(InventoryClickEvent e) {
-        if (!(e.getInventory().getHolder() instanceof Holder h)) return;
-        e.setCancelled(true);
-        if (!(e.getWhoClicked() instanceof Player p)) return;
-        if (e.getClickedInventory() == null || e.getClickedInventory() != e.getView().getTopInventory()) return;
-        PowerManager.State s = plugin.powers().state(p);
-        if (s == null || !s.omnipotent) { p.closeInventory(); return; }
-        int slot = e.getRawSlot();
-        ClickType click = e.getClick();
-
-        if (slot < PER_PAGE) {
-            if (slot >= h.shown.size()) return;
-            Power pw = h.shown.get(slot);
-            if (pw.isPassive()) {
-                plugin.powers().toggle(p, pw);
-                p.playSound(p.getLocation(), s.enabled.contains(pw.id) ? Sound.BLOCK_BEACON_ACTIVATE : Sound.BLOCK_BEACON_DEACTIVATE, 0.6f, 1.5f);
-            } else if (click.isShiftClick()) {
-                s.selected = pw.id;
-                p.closeInventory();
-                plugin.powers().cast(p, pw.id);
-                return;
-            } else if (click.isRightClick()) {
-                if (!s.favorites.remove(pw.id)) {
-                    if (s.favorites.size() >= 9) s.favorites.remove(0);
-                    s.favorites.add(pw.id);
-                }
-                p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f, 1.4f);
-            } else {
-                s.selected = pw.id;
-                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.2f);
-                Text.actionBar(p, "<aqua>Selected: <white>" + pw.name);
-            }
-            open(p, h.page, h.category);
-            return;
+        if (slot >= 0) {
+            buttons.add(button("<gray>Remove from slot " + (slot + 1), null, 140, pl -> {
+                PowerManager.State st = plugin.powers().state(pl);
+                if (st != null) for (int k = 0; k < 8; k++) if (pw.id.equals(st.loadout[k])) st.loadout[k] = null;
+                plugin.powerBar().refresh(pl);
+                power(pl, pw);
+            }));
         }
-        switch (slot) {
-            case 45 -> open(p, h.page - 1, h.category);
-            case 53 -> open(p, h.page + 1, h.category);
-            case 46 -> open(p, 0, cycle(h.category, click.isRightClick() ? -1 : 1));
-            case 47 -> { plugin.powers().disableAllPassives(p); open(p, h.page, h.category); }
-            default -> { }
-        }
-    }
-
-    @EventHandler
-    public void onDrag(InventoryDragEvent e) {
-        if (e.getInventory().getHolder() instanceof Holder) e.setCancelled(true);
+        show(p, pw.category.color + pw.name, body, buttons, button("<gray>« Back", null, 100, pl -> category(pl, pw.category)), 4);
     }
 }

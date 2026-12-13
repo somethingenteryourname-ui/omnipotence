@@ -8,7 +8,6 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
-import org.bukkit.Tag;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.Block;
@@ -16,10 +15,8 @@ import org.bukkit.entity.AreaEffectCloud;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EvokerFangs;
 import org.bukkit.entity.FallingBlock;
-import org.bukkit.entity.Item;
 import org.bukkit.entity.LightningStrike;
 import org.bukkit.entity.LivingEntity;
-import org.bukkit.entity.Monster;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.TNTPrimed;
@@ -27,8 +24,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
-import org.bukkit.event.block.BlockBreakEvent;
-import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
@@ -45,21 +40,10 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
-import org.bukkit.event.player.PlayerSwapHandItemsEvent;
-import org.bukkit.event.world.TimeSkipEvent;
 import org.bukkit.inventory.EquipmentSlot;
-import org.bukkit.inventory.FurnaceRecipe;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.Recipe;
-import org.bukkit.inventory.RecipeChoice;
 import org.bukkit.potion.PotionEffectType;
 
-import java.util.ArrayDeque;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 /** Reacts to game events: invincibility, the Killer's hits, passives that trigger on hits, items, joining... */
@@ -67,8 +51,6 @@ public final class GameListener implements Listener {
 
     private final OmnipotencePlugin plugin;
     private boolean inThorns;
-    private boolean inVein;
-    private Map<Material, ItemStack> smeltCache;
 
     public GameListener(OmnipotencePlugin plugin) {
         this.plugin = plugin;
@@ -124,7 +106,7 @@ public final class GameListener implements Listener {
                 if (plugin.killer().holdsActiveKiller(vp)) e.setDamage(e.getDamage() * 0.5);
             }
             // thorns works even while invincible
-            if (attacker != null && !attacker.equals(vp) && !inThorns && powers().has(vp, "thorns_aura")
+            if (attacker != null && !attacker.equals(vp) && !inThorns && powers().has(vp, "retribution_form")
                     && e instanceof EntityDamageByEntityEvent && !killerHit) {
                 inThorns = true;
                 try { attacker.damage(Math.max(2, e.getDamage() * 0.75), vp); } finally { inThorns = false; }
@@ -142,7 +124,7 @@ public final class GameListener implements Listener {
                 }
             }
             if (vs != null) {
-                if (e.getCause() == EntityDamageEvent.DamageCause.FALL && powers().has(vp, "meteor_landing") && vp.getFallDistance() > 8) {
+                if (e.getCause() == EntityDamageEvent.DamageCause.FALL && powers().has(vp, "titan_form") && vp.getFallDistance() > 8) {
                     meteorLanding(vp, vp.getFallDistance());
                 }
                 if (powers().has(vp, "invincibility")) {
@@ -150,7 +132,7 @@ public final class GameListener implements Listener {
                     return;
                 }
                 long now = System.currentTimeMillis();
-                if (powers().has(vp, "rebirth") && !powers().isWounded(vp) && e.getFinalDamage() >= vp.getHealth()
+                if (powers().has(vp, "phoenix_form") && !powers().isWounded(vp) && e.getFinalDamage() >= vp.getHealth()
                         && now - vs.lastRebirth > 60_000) {
                     e.setCancelled(true);
                     vs.lastRebirth = now;
@@ -159,7 +141,8 @@ public final class GameListener implements Listener {
                     Fx.effect(vp, PotionEffectType.RESISTANCE, 100, 3);
                     vp.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, vp.getLocation().add(0, 1, 0), 100, 0.5, 1, 0.5, 0.5);
                     Fx.sound(vp.getLocation(), Sound.ITEM_TOTEM_USE, 1f, 1f);
-                    Text.actionBar(vp, "<gold><bold>REBIRTH</bold> <gray>(ready again in 60s)");
+                    Text.actionBar(vp, "<gold><bold>PHOENIX REBIRTH</bold> <gray>(ready again in 60s)");
+                    Fx.burst(vp.getLocation(), 6f);
                     return;
                 }
             }
@@ -174,22 +157,27 @@ public final class GameListener implements Listener {
 
     private void fists(Player p, LivingEntity v, EntityDamageEvent e) {
         PowerManager pm = powers();
-        if (pm.has(p, "life_steal") && !pm.isWounded(p)) {
-            AttributeInstance max = p.getAttribute(Attribute.MAX_HEALTH);
-            p.setHealth(Math.min(max == null ? 20 : max.getValue(), p.getHealth() + e.getDamage() * 0.4));
+        if (pm.has(p, "wither_form")) {
+            Fx.effect(v, PotionEffectType.WITHER, 100, 2);
+            if (!pm.isWounded(p)) {
+                AttributeInstance max = p.getAttribute(Attribute.MAX_HEALTH);
+                p.setHealth(Math.min(max == null ? 20 : max.getValue(), p.getHealth() + e.getDamage() * 0.4));
+            }
             v.getWorld().spawnParticle(Particle.DAMAGE_INDICATOR, v.getLocation().add(0, 1, 0), 5, 0.3, 0.3, 0.3, 0.1);
         }
-        if (pm.has(p, "knockback_fists")) {
-            Fx.later(1, () -> v.setVelocity(Fx.dir(p).multiply(3.5).setY(1.2)));
-        }
-        if (pm.has(p, "flame_fists")) v.setFireTicks(200);
-        if (pm.has(p, "frost_fists")) { v.setFreezeTicks(300); Fx.effect(v, PotionEffectType.SLOWNESS, 100, 3); }
-        if (pm.has(p, "wither_fists")) Fx.effect(v, PotionEffectType.WITHER, 100, 2);
-        if (pm.has(p, "lightning_fists")) Fx.lightning(v.getLocation(), p);
-        if (pm.has(p, "explosive_fists")) {
+        if (pm.has(p, "kinetic_form")) {
             Location l = v.getLocation();
-            Fx.later(1, () -> Fx.explode(l, 2.5f, false, p));
+            Fx.later(1, () -> v.setVelocity(Fx.dir(p).multiply(3.5).setY(1.2)));
+            Fx.later(8, () -> Fx.explode(v.isValid() ? v.getLocation() : l, 2.5f, false, p));
         }
+        if (pm.has(p, "inferno_form")) {
+            v.setFireTicks(200);
+            Location l = v.getLocation();
+            Fx.later(1, () -> Fx.explode(l, 1.5f, true, p));
+        }
+        if (pm.has(p, "frost_form")) { v.setFreezeTicks(300); Fx.effect(v, PotionEffectType.SLOWNESS, 100, 3); }
+        if (pm.has(p, "storm_form")) Fx.lightning(v.getLocation(), p);
+        if (pm.has(p, "titan_form")) Fx.knock(v, p.getLocation(), 2.2, 0.8);
     }
 
     private void meteorLanding(Player p, float fall) {
@@ -225,13 +213,12 @@ public final class GameListener implements Listener {
                 return;
             }
         }
-        if (t instanceof Player p && e.getEntity() instanceof Monster && powers().has(p, "mob_ward")) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onEntityDeath(EntityDeathEvent e) {
         Player k = e.getEntity().getKiller();
-        if (k != null && powers().has(k, "soul_harvest")) {
+        if (k != null && powers().has(k, "wither_form")) {
             Fx.quietEffect(k, PotionEffectType.ABSORPTION, 600, 2);
             e.setDroppedExp(e.getDroppedExp() * 3 + 5);
             k.getWorld().spawnParticle(Particle.SOUL, e.getEntity().getLocation().add(0, 1, 0), 15, 0.3, 0.5, 0.3, 0.05);
@@ -245,12 +232,7 @@ public final class GameListener implements Listener {
         Player p = e.getEntity();
         PowerManager.State s = powers().state(p);
         e.getDrops().removeIf(Items::isSpecial);
-        if (s != null && powers().has(p, "eternal_possessions")) {
-            e.setKeepInventory(true);
-            e.getDrops().clear();
-            e.setKeepLevel(true);
-            e.setDroppedExp(0);
-        }
+        plugin.powerBar().onDeath(p, e);
         plugin.telekinesis().drop(p);
         MovementPowers.endAstral(p);
         if (events().isOmnipotent(p) && plugin.killer().killerHitRecently()) {
@@ -283,8 +265,7 @@ public final class GameListener implements Listener {
                 Items.removeAll(p, Items::isScepter);
                 return;
             }
-            if (p.isSneaking()) plugin.menu().open(p);
-            else if (s.selected != null) powers().cast(p, s.selected);
+            plugin.menu().open(p);
             return;
         }
         String shard = Items.shardPower(it);
@@ -298,25 +279,6 @@ public final class GameListener implements Listener {
             }
             powers().cast(p, shard);
         }
-    }
-
-    @EventHandler(ignoreCancelled = true)
-    public void onSwapScepter(PlayerSwapHandItemsEvent e) {
-        Player p = e.getPlayer();
-        ItemStack main = p.getInventory().getItemInMainHand();
-        if (!Items.isSpecial(main) && !Items.isSpecial(p.getInventory().getItemInOffHand())) return;
-        e.setCancelled(true);
-        if (!Items.isScepter(main)) return;
-        PowerManager.State s = powers().state(p);
-        if (s == null || s.favorites.isEmpty()) {
-            Text.actionBar(p, "<gray>No favorites yet. Right-click powers in the menu to add them.");
-            return;
-        }
-        int idx = s.favorites.indexOf(s.selected);
-        s.selected = s.favorites.get((idx + 1) % s.favorites.size());
-        Power pw = plugin.registry().get(s.selected);
-        Text.actionBar(p, "<yellow>★ <white>" + (pw == null ? s.selected : pw.name));
-        p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.5f);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -339,6 +301,12 @@ public final class GameListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onFallingLand(EntityChangeBlockEvent e) {
         if (!(e.getEntity() instanceof FallingBlock fb)) return;
+        if (Keys.tagged(fb, plugin.keys().vanish)) {
+            e.setCancelled(true);
+            fb.getWorld().spawnParticle(Particle.BLOCK, fb.getLocation(), 20, 0.3, 0.3, 0.3, 0, fb.getBlockData());
+            fb.remove();
+            return;
+        }
         String owner = Keys.tagOf(fb, plugin.keys().boom);
         if (owner == null) return;
         Player p = null;
@@ -350,74 +318,12 @@ public final class GameListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onExplode(EntityExplodeEvent e) {
-        if (Fx.destructionAllowed()) return;
         Entity en = e.getEntity();
         boolean ours = Keys.tagged(en, plugin.keys().minion)
                 || (en instanceof Projectile pr && pr.getShooter() instanceof Player pl && powers().state(pl) != null);
-        if (ours) e.blockList().clear();
-    }
-
-    private ItemStack smelted(Material m) {
-        if (smeltCache == null) {
-            smeltCache = new HashMap<>();
-            Iterator<Recipe> it = Bukkit.recipeIterator();
-            while (it.hasNext()) {
-                Recipe r = it.next();
-                if (r instanceof FurnaceRecipe fr && fr.getInputChoice() instanceof RecipeChoice.MaterialChoice mc) {
-                    for (Material in : mc.getChoices()) smeltCache.putIfAbsent(in, fr.getResult());
-                }
-            }
-        }
-        ItemStack r = smeltCache.get(m);
-        return r == null ? null : r.clone();
-    }
-
-    @EventHandler(ignoreCancelled = true)
-    public void onBlockDrops(BlockDropItemEvent e) {
-        if (!powers().has(e.getPlayer(), "auto_smelt")) return;
-        boolean any = false;
-        for (Item item : e.getItems()) {
-            ItemStack is = item.getItemStack();
-            ItemStack out = smelted(is.getType());
-            if (out == null) continue;
-            out.setAmount(Math.min(out.getMaxStackSize(), out.getAmount() * is.getAmount()));
-            item.setItemStack(out);
-            any = true;
-        }
-        if (any) e.getBlock().getWorld().spawnParticle(Particle.FLAME, e.getBlock().getLocation().add(0.5, 0.5, 0.5), 8, 0.3, 0.3, 0.3, 0.02);
-    }
-
-    @EventHandler(ignoreCancelled = true)
-    public void onBreak(BlockBreakEvent e) {
-        if (inVein) return;
-        Player p = e.getPlayer();
-        if (!powers().has(p, "vein_miner")) return;
-        Block start = e.getBlock();
-        Material type = start.getType();
-        boolean ore = type.name().endsWith("_ORE") || type == Material.ANCIENT_DEBRIS;
-        boolean log = Tag.LOGS.isTagged(type);
-        if (!ore && !log) return;
-        Set<Block> seen = new HashSet<>();
-        ArrayDeque<Block> queue = new ArrayDeque<>();
-        queue.add(start);
-        seen.add(start);
-        int broken = 0;
-        ItemStack tool = p.getInventory().getItemInMainHand();
-        inVein = true;
-        try {
-            while (!queue.isEmpty() && broken < 128) {
-                Block b = queue.poll();
-                for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
-                    Block n = b.getRelative(x, y, z);
-                    if (n.getType() != type || !seen.add(n)) continue;
-                    queue.add(n);
-                    n.breakNaturally(tool);
-                    broken++;
-                }
-            }
-        } finally {
-            inVein = false;
-        }
+        if (!ours) return;
+        Fx.burst(e.getLocation(), e.getYield() * 4);
+        if (!Fx.destructionAllowed()) e.blockList().clear();
     }
 
     // ---------------- join / quit / time ----------------
@@ -431,15 +337,8 @@ public final class GameListener implements Listener {
     public void onQuit(PlayerQuitEvent e) {
         Player p = e.getPlayer();
         MovementPowers.endAstral(p);
+        plugin.powerBar().exit(p);
         powers().onQuit(p);
         plugin.telekinesis().drop(p);
-    }
-
-    @EventHandler
-    public void onTimeSkip(TimeSkipEvent e) {
-        if (e.getSkipReason() != TimeSkipEvent.SkipReason.NIGHT_SKIP) return;
-        Player god = events().omnipotentPlayer();
-        boolean relevant = god != null ? god.getWorld().equals(e.getWorld()) : e.getWorld().equals(Bukkit.getWorlds().get(0));
-        if (relevant) events().onNightSkip(e.getSkipAmount());
     }
 }

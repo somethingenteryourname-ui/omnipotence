@@ -6,17 +6,18 @@ import org.bukkit.entity.Player;
 /** One power. Passives are toggled on/off; actives are cast with the Scepter. */
 public final class Power {
 
-    public enum Kind { PASSIVE, ACTIVE }
+    /** FORM = a transformation you switch on and off. ACTIVE = cast it and it happens. */
+    public enum Kind { FORM, ACTIVE }
 
     public enum Category {
-        PASSIVE("Passives", Material.TOTEM_OF_UNDYING, "<gold>"),
+        FORMS("Forms", Material.TOTEM_OF_UNDYING, "<gold>"),
         DESTRUCTION("Destruction", Material.TNT, "<red>"),
         ELEMENTS("Elements", Material.BLAZE_POWDER, "<#ff8a3d>"),
         TELEKINESIS("Telekinesis", Material.ENDER_EYE, "<light_purple>"),
         MOVEMENT("Movement", Material.FEATHER, "<aqua>"),
         SUMMONS("Summons", Material.SKELETON_SKULL, "<dark_green>"),
-        WORLD("World Shaping", Material.GRASS_BLOCK, "<green>"),
-        CONTROL("Mind & Control", Material.SCULK_SHRIEKER, "<dark_purple>"),
+        REALITY("Reality & Time", Material.CLOCK, "<green>"),
+        MIND("Mind", Material.SCULK_SHRIEKER, "<dark_purple>"),
         DIVINE("Divine", Material.BEACON, "<yellow>");
 
         public final String display;
@@ -57,8 +58,8 @@ public final class Power {
         this.description = description;
     }
 
-    public static Power passive(String id, String name, Material icon, String description) {
-        return new Power(id, name, icon, Kind.PASSIVE, Category.PASSIVE, description);
+    public static Power form(String id, String name, Material icon, String description) {
+        return new Power(id, name, icon, Kind.FORM, Category.FORMS, description);
     }
 
     public static Power active(String id, String name, Material icon, Category cat, int cooldownSeconds,
@@ -73,5 +74,5 @@ public final class Power {
     public Power disable(Hook h) { this.onDisable = h; return this; }
     public Power tick(int every, Tick t) { this.tickEvery = Math.max(1, every); this.tick = t; return this; }
 
-    public boolean isPassive() { return kind == Kind.PASSIVE; }
+    public boolean isForm() { return kind == Kind.FORM; }
 }

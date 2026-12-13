@@ -20,6 +20,9 @@ public final class OmnipotencePlugin extends JavaPlugin {
     private TrialManager trials;
     private KillerManager killer;
     private PowerMenu menu;
+    private PowerBar powerBar;
+    private Presence presence;
+    private PackSender packSender;
 
     public static OmnipotencePlugin get() {
         return instance;
@@ -29,8 +32,13 @@ public final class OmnipotencePlugin extends JavaPlugin {
     public void onEnable() {
         instance = this;
         saveDefaultConfig();
+        getConfig().options().copyDefaults(true); // adds new settings to older config files
+        saveConfig();
 
         keys = new Keys(this);
+        powerBar = new PowerBar(this);
+        presence = new Presence(this);
+        packSender = new PackSender(this);
         tempBlocks = new TempBlocks(this);
         registry = new PowerRegistry();
         registry.registerAll();
@@ -48,6 +56,8 @@ public final class OmnipotencePlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(menu, this);
         getServer().getPluginManager().registerEvents(trials, this);
         getServer().getPluginManager().registerEvents(killer, this);
+        getServer().getPluginManager().registerEvents(powerBar, this);
+        getServer().getPluginManager().registerEvents(packSender, this);
 
         OmniCommand cmd = new OmniCommand(this);
         PluginCommand pc = getCommand("omnipotence");
@@ -61,6 +71,9 @@ public final class OmnipotencePlugin extends JavaPlugin {
         events.start();
         trials.start();
         killer.start();
+        powerBar.start();
+        presence.start();
+        packSender.prepare();
 
         getLogger().info("Omnipotence enabled with " + registry.all().size() + " powers.");
     }
@@ -68,6 +81,8 @@ public final class OmnipotencePlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (telekinesis != null) telekinesis.dropAll();
+        if (powerBar != null) powerBar.exitAll();
+        me.omnipotence.power.MovementPowers.endAllAstral();
         if (powers != null) powers.shutdown();
         if (events != null) events.save();
         if (tempBlocks != null) tempBlocks.restoreAll();
@@ -83,4 +98,7 @@ public final class OmnipotencePlugin extends JavaPlugin {
     public TrialManager trials() { return trials; }
     public KillerManager killer() { return killer; }
     public PowerMenu menu() { return menu; }
+    public PowerBar powerBar() { return powerBar; }
+    public Presence presence() { return presence; }
+    public PackSender packSender() { return packSender; }
 }

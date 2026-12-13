@@ -44,7 +44,7 @@ final class ElementPowers {
                 "Twenty bolts of lightning tear through an area.", p -> {
                     Location t = Fx.targetLoc(p, 150);
                     t.getWorld().setStorm(true);
-                    Fx.repeat(24, 4, i -> Fx.lightning(Fx.ground(Fx.randomAround(t, 14)), p));
+                    Fx.repeat(40, 3, i -> Fx.lightning(Fx.ground(Fx.randomAround(t, 22)), p));
                     return true;
                 }));
 
@@ -167,15 +167,15 @@ final class ElementPowers {
                     Fx.sound(start, Sound.WEATHER_RAIN_ABOVE, 4f, 0.5f);
                     Fx.repeat(30, 2, i -> {
                         Location front = start.clone().add(dir.clone().multiply(i));
-                        for (int w = -8; w <= 8; w++) {
+                        for (int w = -14; w <= 14; w++) {
                             Location col = Fx.ground(front.clone().add(side.clone().multiply(w)));
-                            for (int h = 0; h < 5; h++) {
+                            for (int h = 0; h < 8; h++) {
                                 Block b = col.clone().add(0, h, 0).getBlock();
                                 if (b.getType().isAir()) temp().set(b, Material.WATER, 2);
                             }
                             col.getWorld().spawnParticle(Particle.SPLASH, col.clone().add(0, 5, 0), 4, 0.5, 0.2, 0.5, 0);
                         }
-                        for (LivingEntity e : Fx.nearby(front, 9, p)) e.setVelocity(dir.clone().multiply(1.3).setY(0.4));
+                        for (LivingEntity e : Fx.nearby(front, 15, p)) e.setVelocity(dir.clone().multiply(1.5).setY(0.5));
                     });
                     return true;
                 }));
@@ -185,13 +185,14 @@ final class ElementPowers {
                     Location base = Fx.ground(Fx.targetLoc(p, 100));
                     Fx.repeat(160, 1, i -> {
                         Location c = base.clone().add(Math.sin(i / 20.0) * 4, 0, Math.cos(i / 25.0) * 4);
-                        for (int y = 0; y < 18; y += 2) {
-                            double rad = 0.5 + y * 0.35;
+                        for (int y = 0; y < 32; y += 2) {
+                            double rad = 0.6 + y * 0.45;
+                            Fx.dust(c.clone().add(Math.cos(i * 0.5 + y + 2) * rad, y, Math.sin(i * 0.5 + y + 2) * rad), Fx.rainbow(y / 32.0 + i / 60.0), 2f, 1, 0.1);
                             double a = i * 0.5 + y;
                             Location l = c.clone().add(Math.cos(a) * rad, y, Math.sin(a) * rad);
                             l.getWorld().spawnParticle(Particle.CLOUD, l, 2, 0.2, 0.2, 0.2, 0.01);
                         }
-                        for (LivingEntity e : Fx.nearby(c, 10, p)) {
+                        for (LivingEntity e : Fx.nearby(c, 16, p)) {
                             Vector in = c.toVector().subtract(e.getLocation().toVector()).setY(0);
                             Vector spin = new Vector(-in.getZ(), 0, in.getX());
                             if (in.lengthSquared() > 0.01) in.normalize().multiply(0.3);

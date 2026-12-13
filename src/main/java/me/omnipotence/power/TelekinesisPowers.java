@@ -90,22 +90,23 @@ final class TelekinesisPowers {
 
         r.add(Power.active("black_hole", "Black Hole", Material.OBSIDIAN, TELEKINESIS, 40,
                 "Open a singularity that swallows creatures and the land itself.", p -> {
-                    Location c = Fx.targetLoc(p, 80).add(0, 4, 0);
+                    Location c = Fx.targetLoc(p, 80).add(0, 6, 0);
                     List<FallingBlock> sucked = new ArrayList<>();
                     Fx.sound(c, Sound.BLOCK_END_PORTAL_SPAWN, 4f, 0.5f);
                     Fx.repeat(140, 1, i -> {
                         c.getWorld().spawnParticle(Particle.SQUID_INK, c, 25, 0.8, 0.8, 0.8, 0.01);
                         c.getWorld().spawnParticle(Particle.REVERSE_PORTAL, c, 30, 4, 4, 4, 0.2);
-                        Fx.rainbowRing(c, 3 + Math.sin(i / 5.0), 24, 1.2f);
-                        for (Entity e : c.getWorld().getNearbyEntities(c, 28, 28, 28)) {
+                        Fx.rainbowRing(c, 4 + Math.sin(i / 5.0), 36, 2f);
+                        Fx.rainbowRing(c, 9 + Math.sin(i / 7.0) * 2, 60, 1.4f);
+                        for (Entity e : c.getWorld().getNearbyEntities(c, 40, 40, 40)) {
                             if (e.equals(p) || e instanceof FallingBlock) continue;
                             double d = e.getLocation().distance(c);
                             Fx.pull(e, c, Math.min(1.2, 0.25 + 6 / Math.max(d, 1)));
                             if (d < 3 && e instanceof LivingEntity le && i % 10 == 0) Fx.damage(le, 5, p);
                         }
                         if (i % 3 == 0 && Fx.destructionAllowed()) {
-                            Block top = c.getWorld().getHighestBlockAt(Fx.randomAround(c, 14));
-                            if (Fx.breakable(top) && top.getLocation().distance(c) < 30) {
+                            Block top = c.getWorld().getHighestBlockAt(Fx.randomAround(c, 22));
+                            if (Fx.breakable(top) && top.getLocation().distance(c) < 40) {
                                 Material m = top.getType();
                                 top.setType(Material.AIR, false);
                                 FallingBlock fb = c.getWorld().spawnFallingBlock(top.getLocation().add(0.5, 0.5, 0.5), m.createBlockData());
@@ -123,8 +124,8 @@ final class TelekinesisPowers {
                         if (i % 20 == 0) Fx.sound(c, Sound.BLOCK_PORTAL_AMBIENT, 3f, 0.5f);
                         if (i == 139) {
                             for (FallingBlock fb : sucked) if (fb.isValid()) fb.remove();
-                            Fx.explode(c, 8f, false, p);
-                            c.getWorld().spawnParticle(Particle.END_ROD, c, 400, 0.5, 0.5, 0.5, 1);
+                            Fx.explode(c, 12f, false, p);
+                            c.getWorld().spawnParticle(Particle.END_ROD, c, 600, 0.5, 0.5, 0.5, 1.5);
                         }
                     });
                     return true;
