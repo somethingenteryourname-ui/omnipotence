@@ -16,7 +16,7 @@ import java.util.Locale;
 
 public final class OmniCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("start", "stop", "status", "powers", "cast", "list", "tracker",
+    private static final List<String> SUBS = List.of("start", "stop", "status", "powers", "equip", "cast", "list", "tracker",
             "trials", "killer", "shards", "reset", "give", "completetrials", "reload", "help");
     private static final List<String> ADMIN = List.of("start", "stop", "reset", "give", "completetrials", "reload");
 
@@ -40,6 +40,7 @@ public final class OmniCommand implements TabExecutor {
         s.sendMessage(Text.mm("<yellow>/omni status</yellow> <gray>- who is the god"));
         s.sendMessage(Text.mm("<yellow>/omni tracker</yellow> <gray>- get a compass that points to the god"));
         s.sendMessage(Text.mm("<yellow>/omni powers</yellow> <gray>- open the power menu (Omnipotent only)"));
+        s.sendMessage(Text.mm("<yellow>/omni equip <slot> <power></yellow> <gray>- put a power in slot 1-8 (Tab shows the names)"));
         s.sendMessage(Text.mm("<yellow>/omni list [category]</yellow> <gray>- list every power"));
         s.sendMessage(Text.mm("<yellow>/omni trials</yellow> <gray>- see the trials and how to forge the Omnipotent Killer"));
         s.sendMessage(Text.mm("<yellow>/omni killer</yellow> <gray>- choose your Killer ability"));
@@ -90,6 +91,18 @@ public final class OmniCommand implements TabExecutor {
             case "powers", "menu" -> {
                 if (!(s instanceof Player p)) { Text.send(s, "Players only."); return true; }
                 plugin.menu().open(p);
+            }
+            case "equip" -> {
+                if (!(s instanceof Player p) || args.length < 3) { Text.send(s, "<red>Usage: /omni equip <1-8> <power>  (press Tab for power names)"); return true; }
+                int slot;
+                try { slot = Integer.parseInt(args[1]) - 1; } catch (NumberFormatException e) { Text.send(s, "<red>The slot must be a number from 1 to 8."); return true; }
+                String id = args[2].toLowerCase(Locale.ROOT);
+                if (plugin.menu().equip(p, slot, id)) {
+                    Power pw = plugin.registry().get(id);
+                    Text.send(p, "<green>" + pw.name + " <gray>is now on key <yellow>" + (slot + 1) + "<gray>.");
+                } else {
+                    Text.send(p, "<red>Couldn't do that. Use a slot 1-8 and a power name from Tab (you must be the Omnipotent).");
+                }
             }
             case "cast" -> {
                 if (!(s instanceof Player p) || args.length < 2) { Text.send(s, "<red>Usage: /omni cast <power id>"); return true; }
@@ -193,10 +206,13 @@ public final class OmniCommand implements TabExecutor {
             switch (sub) {
                 case "start", "completetrials" -> { for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName()); }
                 case "give" -> out.addAll(List.of("scepter", "sigil", "killer"));
+                case "equip" -> out.addAll(List.of("1", "2", "3", "4", "5", "6", "7", "8"));
                 case "cast" -> { for (Power pw : plugin.registry().all()) out.add(pw.id); }
                 case "list" -> { for (Power.Category c : Power.Category.values()) out.add(c.name().toLowerCase(Locale.ROOT)); }
                 default -> { }
             }
+        } else if (args.length == 3 && sub.equals("equip")) {
+            for (Power pw : plugin.registry().all()) out.add(pw.id);
         } else if (args.length == 3 && sub.equals("give")) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
         }

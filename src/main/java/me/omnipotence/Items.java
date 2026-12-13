@@ -54,7 +54,10 @@ public final class Items {
         for (String l : wrap(pw.description, 36)) lore.add("<gray>" + l);
         lore.add("");
         lore.add("<dark_gray>" + pw.category.display + " • " + (pw.isForm() ? "Form (on/off)" : "Cooldown " + pw.cooldownTicks / 20 + "s"));
-        if (slot >= 0) lore.add("<yellow>Press " + (slot + 1) + " <gray>to " + (pw.isForm() ? "switch it on/off" : "cast"));
+        if (slot >= 0) {
+            lore.add("<yellow>Press " + (slot + 1) + " <gray>to " + (pw.isForm() ? "switch it on/off" : "use it"));
+            lore.add("<yellow>Sneak + " + (slot + 1) + " <gray>to swap in a different power");
+        }
         m.lore(Text.lore(lore.toArray(new String[0])));
         m.setEnchantmentGlintOverride(on);
         model(m, "power/" + pw.id);
@@ -72,7 +75,7 @@ public final class Items {
         ItemStack it = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
         ItemMeta m = it.getItemMeta();
         m.displayName(Text.item("<dark_gray>[" + (slot + 1) + "] <gray>Empty slot"));
-        m.lore(Text.lore("<dark_gray>Open the menu (right-click the star)", "<dark_gray>to put a power here."));
+        m.lore(Text.lore("<yellow>Press " + (slot + 1) + " <gray>to choose a power for this slot."));
         model(m, "empty_slot");
         Keys.setString(m, keys().powerIcon, "");
         it.setItemMeta(m);
@@ -84,6 +87,7 @@ public final class Items {
         ItemMeta m = it.getItemMeta();
         m.displayName(Text.item("<rainbow><bold>POWER MODE</bold></rainbow>"));
         m.lore(Text.lore("<yellow>1-8</yellow> <gray>use the power in that slot",
+                "<yellow>Sneak + 1-8</yellow> <gray>choose a different power for that slot",
                 "<yellow>Right-click</yellow> <gray>open the power menu",
                 "<yellow>F</yellow> <gray>leave Power Mode (get your hotbar back)"));
         m.setEnchantmentGlintOverride(true);

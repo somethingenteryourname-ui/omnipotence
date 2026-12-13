@@ -6,7 +6,6 @@ import io.papermc.paper.registry.data.dialog.DialogBase;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
-import me.omnipotence.Items;
 import me.omnipotence.OmnipotencePlugin;
 import me.omnipotence.Text;
 import net.kyori.adventure.text.event.ClickCallback;
@@ -14,7 +13,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Listener;
-import org.bukkit.inventory.ItemStack;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -22,10 +20,16 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * The Omnipotent's power menu, built from Minecraft's native dialog screens:
- * Home → Category (every power with its icon, name and what it does) → Power (equip to a slot, cast, switch on/off).
+ * The Omnipotent's power menu (Minecraft's native dialog screens). Everything is a big button:
+ *
+ *   Home:      [1 ▸ Annihilation Beam] [2 ▸ Earth Rip] ... [⚡ Use a power now]
+ *   Category:  [Destruction] [Elements] ...
+ *   List:      [Spirit Bomb — gather a giant ball of energy...]   ← one click puts it in the slot
  */
 public final class PowerMenu implements Listener {
+
+    /** slot 0-7 = "put the power in this slot", USE = "use it right now". */
+    private static final int USE = -1;
 
     private final OmnipotencePlugin plugin;
 
@@ -58,8 +62,8 @@ public final class PowerMenu implements Listener {
         p.showDialog(dialog);
     }
 
-    private DialogBody text(String mini, int width) {
-        return DialogBody.plainMessage(Text.mm(mini), width);
+    private DialogBody text(String mini) {
+        return DialogBody.plainMessage(Text.mm(mini), 320);
     }
 
     private PowerManager.State god(Player p) {
@@ -82,10 +86,23 @@ public final class PowerMenu implements Listener {
         return out;
     }
 
-    private String status(PowerManager.State s, Power pw) {
+    /** First part of a description, short enough to fit on a button. */
+    private static String shortDesc(String d) {
+        String s = d;
+        int cut = s.indexOf(". ");
+        if (cut > 0) s = s.substring(0, cut);
+        if (s.endsWith(".")) s = s.substring(0, s.length() - 1);
+        if (s.length() > 58) {
+            int sp = s.lastIndexOf(' ', 55);
+            s = s.substring(0, sp > 20 ? sp : 55) + "...";
+        }
+        return s;
+    }
+
+    private String tags(PowerManager.State s, Power pw) {
         StringBuilder sb = new StringBuilder();
         int slot = slotOf(s, pw.id);
-        if (slot >= 0) sb.append(" <aqua>[Key ").append(slot + 1).append("]");
+        if (slot >= 0) sb.append(" <aqua>[").append(slot + 1).append("]");
         if (pw.isForm() && s.enabled.contains(pw.id)) sb.append(" <green>[ON]");
         return sb.toString();
     }
@@ -96,108 +113,108 @@ public final class PowerMenu implements Listener {
         home(p);
     }
 
+    /** Home: your 8 slots as big buttons. Click one to choose what goes in it. */
     public void home(Player p) {
         PowerManager.State s = god(p);
         if (s == null) return;
-        List<DialogBody> body = new ArrayList<>();
-        body.add(text("<rainbow><bold>✦ YOU ARE OMNIPOTENT ✦</bold></rainbow>", 300));
-        body.add(text("<gray>Pick a category, choose a power, and put it in one of your <white>8 power slots<gray>. "
-                + "Then hold the Scepter and press <yellow>F</yellow> <gray>for <white>Power Mode<gray>: keys <yellow>1-8</yellow> "
-                + "<gray>fire your powers instantly. Press <yellow>F</yellow> <gray>again to get your hotbar back.", 300));
-        StringBuilder lo = new StringBuilder("<white><bold>Your power slots</bold>\n");
-        for (int i = 0; i < 8; i++) {
-            Power pw = plugin.registry().get(s.loadout[i]);
-            lo.append("<yellow>").append(i + 1).append(" ▸ ").append(pw == null ? "<dark_gray>empty" : pw.category.color + pw.name).append("\n");
-        }
-        body.add(text(lo.toString().trim(), 220));
-        body.add(text("<gray>Forms switched on: <green>" + s.enabled.size() + " <dark_gray>• <gray>Powers: <yellow>" + plugin.registry().all().size(), 300));
+        List<DialogBody> body = List.of(
+                text("<rainbow><bold>✦ YOU ARE OMNIPOTENT ✦</bold></rainbow>"),
+                text("<white>Click a slot to choose a power for it.</white>\n<gray>Then hold the Scepter, press <yellow>F</yellow> <gray>for Power Mode and press "
+                        + "<yellow>1-8</yellow> <gray>to use your powers. <yellow>F</yellow> <gray>again gives your hotbar back."));
 
         List<ActionButton> buttons = new ArrayList<>();
-        for (Power.Category c : Power.Category.values()) {
-            int n = visible(c).size();
-            if (n == 0) continue;
-            buttons.add(button(c.color + "<bold>" + c.display + "</bold> <gray>(" + n + ")", null, 150, pl -> category(pl, c)));
+        for (int i = 0; i < 8; i++) {
+            final int slot = i;
+            Power pw = plugin.registry().get(s.loadout[i]);
+            String label = "<yellow><bold>" + (i + 1) + "</bold> ▸ " + (pw == null ? "<dark_gray>empty - click to choose" : pw.category.color + pw.name + tags(s, pw));
+            String tip = pw == null ? "<gray>Click to pick a power for slot " + (i + 1) : "<gray>" + pw.description + "\n<yellow>Click to change it";
+            buttons.add(button(label, tip, 200, pl -> categories(pl, slot)));
         }
-        buttons.add(button("<yellow>Clear all slots", "<gray>Empty all 8 power slots", 150, pl -> {
+        buttons.add(button("<gold><bold>⚡ Use a power right now", "<gray>Pick any power and fire it straight away", 200, pl -> categories(pl, USE)));
+        buttons.add(button("<gold><bold>✦ Switch Forms on/off", "<gray>Transformations like Titan, Inferno, Storm...", 200, pl -> list(pl, Power.Category.FORMS, USE)));
+        buttons.add(button("<gray>Empty all slots", null, 200, pl -> {
             PowerManager.State st = plugin.powers().state(pl);
             if (st != null) java.util.Arrays.fill(st.loadout, null);
             plugin.powerBar().refresh(pl);
             home(pl);
         }));
-        buttons.add(button("<red>Turn off all forms", "<gray>Switch every Form off", 150, pl -> {
+        buttons.add(button("<gray>Turn off all Forms", null, 200, pl -> {
             plugin.powers().disableAllPassives(pl);
             plugin.powerBar().refresh(pl);
             home(pl);
         }));
-        show(p, "<rainbow>Omnipotence</rainbow>", body, buttons, button("<gray>Close", null, 100, pl -> { }), 2);
+        show(p, "<rainbow>Omnipotence</rainbow>", body, buttons, button("<gray>Close", null, 120, pl -> { }), 2);
     }
 
-    public void category(Player p, Power.Category c) {
+    /** Pick a category. */
+    public void categories(Player p, int slot) {
         PowerManager.State s = god(p);
         if (s == null) return;
-        List<Power> list = visible(c);
-        List<DialogBody> body = new ArrayList<>();
-        body.add(text(c.color + "<bold>" + c.display + "</bold> <gray>— every power is listed here. Use the buttons at the bottom to equip one.", 300));
-        for (Power pw : list) {
-            ItemStack icon = Items.powerIcon(pw, -1, pw.isForm() && s.enabled.contains(pw.id));
-            String desc = c.color + "<bold>" + pw.name + "</bold>" + status(s, pw) + "\n<gray>" + pw.description
-                    + (pw.isForm() ? " <dark_gray>(Form)" : " <dark_gray>(" + pw.cooldownTicks / 20 + "s)");
-            body.add(DialogBody.item(icon).description(DialogBody.plainMessage(Text.mm(desc), 260)).showTooltip(true).width(16).height(16).build());
-        }
+        String what = slot == USE ? "<white>What kind of power do you want to use?" : "<white>Choosing a power for <yellow>slot " + (slot + 1) + "<white>. Pick a category:";
         List<ActionButton> buttons = new ArrayList<>();
-        for (Power pw : list) {
-            String label = c.color + pw.name + status(s, pw);
-            buttons.add(button(label, "<gray>" + pw.description, 150, pl -> power(pl, pw)));
+        for (Power.Category c : Power.Category.values()) {
+            int n = visible(c).size();
+            if (n == 0) continue;
+            buttons.add(button(c.color + "<bold>" + c.display + "</bold> <gray>(" + n + ")", null, 160, pl -> list(pl, c, slot)));
         }
-        show(p, c.color + c.display, body, buttons, button("<gray>« Back", null, 100, this::home), 2);
+        if (slot != USE && s.loadout[slot] != null) {
+            buttons.add(button("<red>Empty slot " + (slot + 1), null, 160, pl -> {
+                PowerManager.State st = plugin.powers().state(pl);
+                if (st != null) st.loadout[slot] = null;
+                plugin.powerBar().refresh(pl);
+                home(pl);
+            }));
+        }
+        show(p, slot == USE ? "Use a power" : "Slot " + (slot + 1), List.of(text(what)), buttons,
+                button("<gray>« Back", null, 120, this::home), 2);
     }
 
-    public void power(Player p, Power pw) {
+    /** Every power in a category: ONE CLICK picks it. */
+    public void list(Player p, Power.Category c, int slot) {
         PowerManager.State s = god(p);
         if (s == null) return;
-        int slot = slotOf(s, pw.id);
-        boolean on = pw.isForm() && s.enabled.contains(pw.id);
-        List<DialogBody> body = new ArrayList<>();
-        String info = pw.category.color + "<bold>" + pw.name + "</bold>" + status(s, pw) + "\n<white>" + pw.description + "\n\n<dark_gray>"
-                + pw.category.display + " • " + (pw.isForm() ? "Form — stays on until you switch it off" : "Cooldown: "
-                + (long) (pw.cooldownTicks / 20.0 * plugin.powers().cooldownMultiplier(s)) + " seconds");
-        body.add(DialogBody.item(Items.powerIcon(pw, -1, on)).description(DialogBody.plainMessage(Text.mm(info), 260))
-                .showTooltip(false).width(32).height(32).build());
-        body.add(text("<gray>Choose a slot for this power, then use it with that number key in Power Mode:", 300));
-
+        String header = slot == USE
+                ? (c == Power.Category.FORMS ? "<white>Click a Form to switch it <green>on<white> or <red>off<white>." : "<white>Click a power to use it right now.")
+                : "<white>Click a power to put it in <yellow>slot " + (slot + 1) + "<white>.";
         List<ActionButton> buttons = new ArrayList<>();
-        for (int i = 0; i < 8; i++) {
-            final int idx = i;
-            Power there = plugin.registry().get(s.loadout[i]);
-            String label = (i == slot ? "<aqua><bold>" : "<yellow>") + "Slot " + (i + 1);
-            String tip = there == null ? "<gray>Empty" : "<gray>Currently: <white>" + there.name;
-            buttons.add(button(label, tip, 70, pl -> {
-                PowerManager.State st = plugin.powers().state(pl);
-                if (st == null) return;
-                for (int k = 0; k < 8; k++) if (pw.id.equals(st.loadout[k])) st.loadout[k] = null;
-                st.loadout[idx] = pw.id;
-                plugin.powerBar().refresh(pl);
-                pl.playSound(pl.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.4f);
-                Text.actionBar(pl, "<white>" + pw.name + " <gray>→ key <yellow>" + (idx + 1));
-                power(pl, pw);
-            }));
+        for (Power pw : visible(c)) {
+            String label = c.color + "<bold>" + pw.name + "</bold>" + tags(s, pw) + " <gray>— " + shortDesc(pw.description);
+            String tip = "<white>" + pw.description + "\n<dark_gray>" + (pw.isForm() ? "Form (switch on/off)" : "Cooldown " + pw.cooldownTicks / 20 + "s");
+            buttons.add(button(label, tip, 400, pl -> pick(pl, pw, c, slot)));
         }
-        if (pw.isForm()) {
-            buttons.add(button(on ? "<red><bold>Switch OFF" : "<green><bold>Switch ON", null, 140, pl -> {
-                plugin.powers().toggle(pl, pw);
-                power(pl, pw);
-            }));
-        } else {
-            buttons.add(button("<gold><bold>Use it now", "<gray>Closes the menu and casts it", 140, pl -> plugin.powers().cast(pl, pw.id)));
+        show(p, c.color + c.display, List.of(text(header)), buttons,
+                button("<gray>« Back", null, 120, pl -> { if (slot == USE && c == Power.Category.FORMS) home(pl); else categories(pl, slot); }), 1);
+    }
+
+    private void pick(Player p, Power pw, Power.Category from, int slot) {
+        PowerManager.State s = plugin.powers().state(p);
+        if (s == null) return;
+        if (slot == USE) {
+            if (pw.isForm()) {
+                plugin.powers().toggle(p, pw);
+                Text.actionBar(p, pw.name + ": " + (s.enabled.contains(pw.id) ? "<green><bold>ON" : "<red><bold>OFF"));
+                list(p, from, USE);
+            } else {
+                plugin.powers().cast(p, pw.id);
+            }
+            return;
         }
-        if (slot >= 0) {
-            buttons.add(button("<gray>Remove from slot " + (slot + 1), null, 140, pl -> {
-                PowerManager.State st = plugin.powers().state(pl);
-                if (st != null) for (int k = 0; k < 8; k++) if (pw.id.equals(st.loadout[k])) st.loadout[k] = null;
-                plugin.powerBar().refresh(pl);
-                power(pl, pw);
-            }));
-        }
-        show(p, pw.category.color + pw.name, body, buttons, button("<gray>« Back", null, 100, pl -> category(pl, pw.category)), 4);
+        for (int k = 0; k < 8; k++) if (pw.id.equals(s.loadout[k])) s.loadout[k] = null;
+        s.loadout[slot] = pw.id;
+        plugin.powerBar().refresh(p);
+        p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.4f);
+        Text.title(p, "", pw.category.color + "<bold>" + pw.name + "</bold> <gray>→ key <yellow>" + (slot + 1), 0, 30, 10);
+        home(p);
+    }
+
+    /** Chat-command version: /omni equip <slot> <power>. */
+    public boolean equip(Player p, int slot, String id) {
+        PowerManager.State s = plugin.powers().state(p);
+        Power pw = plugin.registry().get(id);
+        if (s == null || !s.omnipotent || pw == null || slot < 0 || slot > 7 || plugin.powers().isDisabledInConfig(id)) return false;
+        for (int k = 0; k < 8; k++) if (pw.id.equals(s.loadout[k])) s.loadout[k] = null;
+        s.loadout[slot] = pw.id;
+        plugin.powerBar().refresh(p);
+        return true;
     }
 }

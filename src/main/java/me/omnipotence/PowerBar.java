@@ -126,8 +126,9 @@ public final class PowerBar implements Listener {
         PowerManager.State s = plugin.powers().state(p);
         if (s == null) { exit(p); return; }
         String id = s.loadout[slot];
-        if (id == null) {
-            Text.actionBar(p, "<gray>Slot " + (slot + 1) + " is empty. <yellow>Right-click</yellow> <gray>to open the menu.");
+        // empty slot, or sneaking: open the picker for exactly this slot
+        if (id == null || p.isSneaking()) {
+            plugin.menu().categories(p, slot);
             return;
         }
         plugin.powers().cast(p, id);
@@ -201,7 +202,7 @@ public final class PowerBar implements Listener {
                 if (p == null) continue;
                 if (!plugin.events().isOmnipotent(p)) { exit(p); continue; }
                 if (p.getInventory().getHeldItemSlot() != MODE_SLOT) p.getInventory().setHeldItemSlot(MODE_SLOT);
-                Text.actionBar(p, "<rainbow>⚡ POWER MODE</rainbow> <gray>| <yellow>1-8</yellow> <gray>cast | <yellow>Right-click</yellow> <gray>menu | <yellow>F</yellow> <gray>exit");
+                Text.actionBar(p, "<rainbow>⚡ POWER MODE</rainbow> <gray>| <yellow>1-8</yellow> <gray>use | <yellow>Sneak+1-8</yellow> <gray>change slot | <yellow>F</yellow> <gray>exit");
             }
         }, 20L, 20L);
     }
