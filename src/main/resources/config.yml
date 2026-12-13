@@ -1,0 +1,78 @@
+# ============================================
+#  OMNIPOTENCE  -  Paper 1.21.11
+# ============================================
+
+# How many Minecraft days the Omnipotent keeps their powers.
+# (1 Minecraft day = 24000 ticks = 20 real minutes. Sleeping through the night counts.)
+# Change it in game with: /omni setdays <days>
+duration-days: 10
+
+# Pause the countdown while the Omnipotent is offline (so they still get all their days).
+pause-when-offline: true
+
+# Can the Omnipotent's powers break blocks? (explosions, earth ripping, disintegration...)
+allow-block-destruction: true
+
+# Biggest explosion power any power can make (TNT = 4).
+max-explosion-power: 12
+
+# Multiplies every power cooldown for the Omnipotent (0.5 = half cooldowns).
+omnipotent-cooldown-multiplier: 1.0
+
+# Powers turned on automatically when someone becomes Omnipotent.
+auto-enable-passives:
+  - invincibility
+  - flight
+
+# Powers that are never allowed (use the power id, e.g. nuke, summon_all).
+disabled-powers: []
+
+# ---------- The Omnipotent Killer ----------
+killer:
+  # Extra damage that ignores armor every time the Killer hits the Omnipotent.
+  true-damage: 6.0
+  # Seconds the Omnipotent can't heal after being hit by the Killer.
+  divine-wound-seconds: 8
+  # Seconds the Omnipotent's passives are shut off by the Nullify ability.
+  nullify-seconds: 8
+  # Damage the Godpiercer Beam does to the Omnipotent (ignores armor).
+  beam-damage: 10.0
+  # The extra item that goes in the Smithing Table with the Sigil and the weapon.
+  # (Don't use NETHERITE_INGOT - that's the normal netherite upgrade.)
+  forge-addition: NETHER_STAR
+
+# ---------- Trials (unlock crafting the Godslayer Sigil) ----------
+# mode: player  = every player has their own progress
+#       server  = everyone works on the same shared progress
+trials:
+  mode: player
+  list:
+    defiance:        { enabled: true,  amount: 5,   name: "Defiance",        desc: "Land hits on the Omnipotent" }
+    witness:         { enabled: true,  amount: 180, name: "Witness",         desc: "Seconds spent within 40 blocks of the Omnipotent" }
+    endurance:       { enabled: true,  amount: 1,   name: "Endurance",       desc: "Survive being hit by a divine power" }
+    withers_bane:    { enabled: true,  amount: 1,   name: "Wither's Bane",   desc: "Slay a Wither" }
+    abyssal:         { enabled: true,  amount: 1,   name: "Abyssal",         desc: "Slay an Elder Guardian" }
+    deep_miner:      { enabled: true,  amount: 6,   name: "Deep Miner",      desc: "Mine Ancient Debris" }
+    sculk_silencer:  { enabled: false, amount: 1,   name: "Sculk Silencer",  desc: "Slay a Warden" }
+
+# ---------- When the Omnipotent is slain by the Killer ----------
+shatter:
+  # Every online player gets ONE random power from the shattered god.
+  enabled: true
+  # Players who join later also get a power.
+  late-joiners-get-power: true
+  # Cooldown multiplier for shard powers (they are weaker than a full god).
+  cooldown-multiplier: 2.5
+  # Powers that can never be given out as shards.
+  excluded:
+    - invincibility
+    - nuke
+    - summon_all
+    - freeze_time
+    - world_storm
+
+# When the time runs out without the Omnipotent being slain, also shatter the power?
+shatter-on-timeout: false
+
+messages:
+  prefix: "<gradient:#ff4fd8:#4fd2ff><bold>OMNIPOTENCE</bold></gradient> <dark_gray>»</dark_gray> "

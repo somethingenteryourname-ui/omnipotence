@@ -1,0 +1,60 @@
+name: Build Omnipotence Plugin
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Plugin
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build with Maven
+        run: |
+          set -o pipefail
+          mvn -B clean package 2>&1 | tee build.log
+
+      - name: Save build errors to the build-logs branch
+        if: failure()
+        run: |
+          grep -E "\[ERROR\]|error:" build.log | head -200 > errors.txt || true
+          git config user.name "build-bot"
+          git config user.email "build-bot@users.noreply.github.com"
+          git checkout --orphan build-logs
+          git rm -rf --cached . > /dev/null
+          git add -f errors.txt
+          git commit -m "Build errors from run ${{ github.run_number }}"
+          git push -f origin build-logs
+
+      - name: Upload plugin JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: Omnipotence-Plugin
+          path: target/*.jar
+
+      - name: Publish jar as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="plugin-build-${{ github.run_number }}"
+          gh release create "$TAG" target/Omnipotence-*.jar \
+            --repo "${{ github.repository }}" \
+            --title "Omnipotence Plugin (build ${{ github.run_number }})" \
+            --notes "Paper 1.21.11 plugin. Put the jar in your server's plugins folder and restart." \
+            --latest

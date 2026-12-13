@@ -1,0 +1,20 @@
+name: Omnipotence
+version: '${project.version}'
+main: me.omnipotence.OmnipotencePlugin
+api-version: '1.21'
+description: A random player becomes Omnipotent for a number of Minecraft days. Only the Omnipotent Killer can stop them.
+authors: [Vorinity_]
+
+commands:
+  omnipotence:
+    description: Omnipotence event commands
+    usage: /omnipotence <start|stop|setdays|status|powers|trials|killer|shards|reset|give|reload>
+    aliases: [omni]
+
+permissions:
+  omnipotence.admin:
+    description: Start/stop the event, change days, give items, reload
+    default: op
+  omnipotence.eligible:
+    description: Can be picked as the Omnipotent
+    default: true
