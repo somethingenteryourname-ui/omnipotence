@@ -120,9 +120,9 @@ public final class PowerBar implements Listener {
     public void onHotkey(PlayerItemHeldEvent e) {
         Player p = e.getPlayer();
         if (!inMode(p)) return;
-        e.setCancelled(true);
         int slot = e.getNewSlot();
-        if (slot >= 8) return;
+        if (slot == MODE_SLOT) return;
+        e.setCancelled(true);
         PowerManager.State s = plugin.powers().state(p);
         if (s == null) { exit(p); return; }
         String id = s.loadout[slot];
