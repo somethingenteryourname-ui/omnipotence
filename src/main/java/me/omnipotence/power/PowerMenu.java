@@ -132,6 +132,7 @@ public final class PowerMenu implements Listener {
         }
         buttons.add(button("<gold><bold>⚡ Use a power right now", "<gray>Pick any power and fire it straight away", 200, pl -> categories(pl, USE)));
         buttons.add(button("<gold><bold>✦ Switch Forms on/off", "<gray>Transformations like Titan, Inferno, Storm...", 200, pl -> list(pl, Power.Category.FORMS, USE)));
+        buttons.add(button("<#ffd27a><bold>⛏ Abilities on/off", "<gray>Auto-smelt, vein miner, double jump, item magnet...", 200, pl -> list(pl, Power.Category.ABILITIES, USE)));
         buttons.add(button("<gray>Empty all slots", null, 200, pl -> {
             PowerManager.State st = plugin.powers().state(pl);
             if (st != null) java.util.Arrays.fill(st.loadout, null);
@@ -174,7 +175,7 @@ public final class PowerMenu implements Listener {
         PowerManager.State s = god(p);
         if (s == null) return;
         String header = slot == USE
-                ? (c == Power.Category.FORMS ? "<white>Click a Form to switch it <green>on<white> or <red>off<white>." : "<white>Click a power to use it right now.")
+                ? (c == Power.Category.FORMS || c == Power.Category.ABILITIES ? "<white>Click one to switch it <green>on<white> or <red>off<white>." : "<white>Click a power to use it right now.")
                 : "<white>Click a power to put it in <yellow>slot " + (slot + 1) + "<white>.";
         List<ActionButton> buttons = new ArrayList<>();
         for (Power pw : visible(c)) {
@@ -183,7 +184,7 @@ public final class PowerMenu implements Listener {
             buttons.add(button(label, tip, 400, pl -> pick(pl, pw, c, slot)));
         }
         show(p, c.color + c.display, List.of(text(header)), buttons,
-                button("<gray>« Back", null, 120, pl -> { if (slot == USE && c == Power.Category.FORMS) home(pl); else categories(pl, slot); }), 1);
+                button("<gray>« Back", null, 120, pl -> { if (slot == USE && (c == Power.Category.FORMS || c == Power.Category.ABILITIES)) home(pl); else categories(pl, slot); }), 1);
     }
 
     private void pick(Player p, Power pw, Power.Category from, int slot) {
