@@ -11,6 +11,7 @@ public final class Power {
 
     public enum Category {
         FORMS("Forms", Material.TOTEM_OF_UNDYING, "<gold>"),
+        ABILITIES("Abilities", Material.GOLDEN_PICKAXE, "<#ffd27a>"),
         DESTRUCTION("Destruction", Material.TNT, "<red>"),
         ELEMENTS("Elements", Material.BLAZE_POWDER, "<#ff8a3d>"),
         TELEKINESIS("Telekinesis", Material.ENDER_EYE, "<light_purple>"),
@@ -18,7 +19,14 @@ public final class Power {
         SUMMONS("Summons", Material.SKELETON_SKULL, "<dark_green>"),
         REALITY("Reality & Time", Material.CLOCK, "<green>"),
         MIND("Mind", Material.SCULK_SHRIEKER, "<dark_purple>"),
-        DIVINE("Divine", Material.BEACON, "<yellow>");
+        DIVINE("Divine", Material.BEACON, "<yellow>"),
+        COSMIC("Cosmic", Material.END_CRYSTAL, "<#7fa8ff>"),
+        NECROMANCY("Necromancy & Blood", Material.WITHER_SKELETON_SKULL, "<#c4313b>"),
+        NATURE("Nature & Beasts", Material.OAK_SAPLING, "<#5fd35f>"),
+        SHADOW("Shadow", Material.BLACK_CANDLE, "<#8a7ca8>"),
+        ARCANE("Arcane", Material.ENCHANTED_BOOK, "<#d07cff>"),
+        CHAOS("Chaos & Tricks", Material.FIREWORK_STAR, "<#ff6fb1>"),
+        WEAPONS("Weapon Master", Material.NETHERITE_SWORD, "<#c0c7d6>");
 
         public final String display;
         public final Material icon;
@@ -60,6 +68,11 @@ public final class Power {
 
     public static Power form(String id, String name, Material icon, String description) {
         return new Power(id, name, icon, Kind.FORM, Category.FORMS, description);
+    }
+
+    /** A useful always-on ability you switch on/off (its own page in the menu). */
+    public static Power ability(String id, String name, Material icon, String description) {
+        return new Power(id, name, icon, Kind.FORM, Category.ABILITIES, description);
     }
 
     public static Power active(String id, String name, Material icon, Category cat, int cooldownSeconds,

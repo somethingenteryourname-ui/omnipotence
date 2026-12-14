@@ -78,6 +78,10 @@ shatter:
     - time_stop
     - avatar
     - summon_wither
+    - moonfall
+    - omega_cannon
+    - blackout
+    - brainwash
 
 # ---------- Resource pack (power icons, rainbow Killer, Scepter, tooltips) ----------
 resource-pack:

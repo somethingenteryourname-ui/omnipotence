@@ -57,6 +57,9 @@ public final class OmnipotencePlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(trials, this);
         getServer().getPluginManager().registerEvents(killer, this);
         getServer().getPluginManager().registerEvents(powerBar, this);
+        AbilityListener abilities = new AbilityListener(this);
+        getServer().getPluginManager().registerEvents(abilities, this);
+        abilities.start();
         getServer().getPluginManager().registerEvents(packSender, this);
 
         OmniCommand cmd = new OmniCommand(this);

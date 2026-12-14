@@ -1,6 +1,6 @@
 # Omnipotence
 
-A Paper **1.21.11** server plugin. An operator runs `/omni start` and a random online player becomes **Omnipotent** — permanently, until someone kills them with the **Omnipotent Killer**. They get **174 powers**: 19 Forms (transformations you switch on/off) and 155 cast powers across Destruction, Elements, Telekinesis, Movement, Summons, Reality & Time, Mind and Divine.
+A Paper **1.21.11** server plugin. An operator runs `/omni start` and a random online player becomes **Omnipotent** — permanently, until someone kills them with the **Omnipotent Killer**. They get **375 powers in 17 types**: Forms (transformations), Abilities (handy always-on gifts like auto-smelt, vein miner, double jump), Destruction, Elements, Telekinesis, Movement, Summons, Reality & Time, Mind, Divine, Cosmic, Necromancy & Blood, Nature & Beasts, Shadow, Arcane, Chaos & Tricks and Weapon Master.
 
 ## Getting it
 Every push to `main` is built by GitHub Actions. From the newest **Release** download:

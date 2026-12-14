@@ -63,20 +63,29 @@ def leaf(model):
 # =====================================================================
 
 def read_powers():
-    src = ""
-    for f in sorted(glob.glob(os.path.join(ROOT, "src/main/java/me/omnipotence/power/*.java"))):
-        src += open(f).read()
     out = []
-    for pid, name, cat in re.findall(r'Power\.active\("([a-z_]+)",\s*"([^"]+)",\s*Material\.[A-Z0-9_]+,\s*([A-Z]+),', src):
-        out.append((pid, name, cat))
-    for pid, name in re.findall(r'Power\.form\("([a-z_]+)",\s*"([^"]+)"', src):
-        out.append((pid, name, "FORMS"))
+    for f in sorted(glob.glob(os.path.join(ROOT, "src/main/java/me/omnipotence/power/*.java"))):
+        src = open(f).read()
+        # files can use "var C = Power.Category.X" per section; track the latest one before each power
+        cats = [(m.start(), m.group(1)) for m in re.finditer(r'var C = Power\.Category\.([A-Z]+)', src)]
+        for m in re.finditer(r'Power\.active\("([a-z_]+)",\s*"([^"]+)",\s*Material\.[A-Z0-9_]+,\s*([A-Za-z]+),', src):
+            pid, name, cat = m.groups()
+            if cat == "C":
+                prior = [c for pos, c in cats if pos < m.start()]
+                cat = prior[-1] if prior else "DESTRUCTION"
+            out.append((pid, name, cat))
+        for pid, name in re.findall(r'Power\.form\("([a-z_]+)",\s*"([^"]+)"', src):
+            out.append((pid, name, "FORMS"))
+        for pid, name in re.findall(r'Power\.ability\("([a-z_]+)",\s*"([^"]+)"', src):
+            out.append((pid, name, "ABILITIES"))
     return out
 
 
 CATEGORY_HUE = {
     "FORMS": 0.12, "DESTRUCTION": 0.0, "ELEMENTS": 0.07, "TELEKINESIS": 0.82, "MOVEMENT": 0.52,
     "SUMMONS": 0.33, "REALITY": 0.42, "MIND": 0.75, "DIVINE": 0.15,
+    "ABILITIES": 0.10, "COSMIC": 0.62, "NECROMANCY": 0.98, "NATURE": 0.30, "SHADOW": 0.72,
+    "ARCANE": 0.80, "CHAOS": 0.90, "WEAPONS": 0.58,
 }
 
 # =====================================================================
@@ -321,6 +330,49 @@ def g_figure(d):
     poly(d, [(10, 12), (22, 12), (25, 22), (21, 22), (20, 16), (19, 29), (13, 29), (12, 16), (11, 22), (7, 22)])
 
 
+def g_leaf(d):
+    poly(d, [(6, 26), (8, 12), (16, 5), (27, 4), (26, 15), (19, 23)])
+    d.line((6, 27, 22, 9), fill=0, width=1)
+
+
+def g_paw(d):
+    d.ellipse((9, 15, 23, 28), fill=255)
+    for x, y in ((5, 9), (11, 4), (18, 4), (24, 9)):
+        d.ellipse((x, y, x + 6, y + 7), fill=255)
+
+
+def g_pickaxe(d):
+    d.arc((3, 3, 29, 22), 200, 340, fill=255, width=4)
+    d.line((16, 6, 9, 29), fill=255, width=3)
+
+
+def g_rune(d):
+    for rot in (0, 180):
+        pts = [(16 + 13 * math.cos(math.radians(a + rot - 90)), 16 + 13 * math.sin(math.radians(a + rot - 90))) for a in (0, 120, 240)]
+        d.polygon(pts, outline=255)
+        d.line(pts + [pts[0]], fill=255, width=2)
+    d.ellipse((13, 13, 19, 19), fill=255)
+
+
+def g_dice(d):
+    d.rounded_rectangle((5, 5, 27, 27), 4, fill=255)
+    for x, y in ((10, 10), (16, 16), (22, 22), (22, 10), (10, 22)):
+        d.ellipse((x - 2, y - 2, x + 2, y + 2), fill=0)
+
+
+def g_planet(d):
+    d.ellipse((9, 9, 23, 23), fill=255)
+    d.arc((1, 12, 31, 20), 160, 380, fill=255, width=2)
+    d.ellipse((24, 4, 27, 7), fill=255)
+    d.ellipse((4, 24, 6, 26), fill=255)
+
+
+def g_drop_blood(d):
+    poly(d, [(16, 2), (25, 18), (7, 18)])
+    d.ellipse((7, 12, 25, 30), fill=255)
+    d.ellipse((11, 17, 15, 22), fill=0)
+
+
 GLYPHS = {n[2:]: f for n, f in globals().items() if n.startswith("g_")}
 
 RULES = [
@@ -355,12 +407,36 @@ RULES = [
     (r"day|sun|light", "sun"),
     (r"drain|life", "heart"),
     (r"homing|missile|seeker|target", "target"),
+    (r"dice|wild|shuffle|chaos|confetti|disco|prism|banana|slip|boing|pig|sheep|size_chaos|rubber|topsy", "dice"),
+    (r"blood|siphon|exsanguinate", "drop_blood"),
+    (r"star|comet|cosmic|planet|nebula|galaxy|moon|asteroid|pulsar|singularity|constellation|big_bang|orbital|wormhole|zero_point", "planet"),
+    (r"rune|glyph|sigil|arcane|mana|hex|spell|dispel|familiar|empower", "rune"),
+    (r"thorn|vine|root|entangle|spore|flower|bloom|overgrowth|treant|locust|web", "leaf"),
+    (r"bear|bee|goat|beast|frog|toad|predator|paw", "paw"),
+    (r"smelt|vein|feller|mine|magnet|loot|replant|crop|harvest|reach|xp|wisdom", "pickaxe"),
 ]
-CATEGORY_GLYPH = {"FORMS": "star", "DESTRUCTION": "burst", "ELEMENTS": "flame", "TELEKINESIS": "hand",
+CATEGORY_GLYPH = {"ABILITIES": "pickaxe", "COSMIC": "planet", "NECROMANCY": "skull", "NATURE": "leaf",
+                  "SHADOW": "moon", "ARCANE": "rune", "CHAOS": "dice", "WEAPONS": "sword", "FORMS": "star", "DESTRUCTION": "burst", "ELEMENTS": "flame", "TELEKINESIS": "hand",
                   "MOVEMENT": "arrow", "SUMMONS": "ghost", "REALITY": "spiral", "MIND": "brain", "DIVINE": "sun"}
 
 
+EXACT = {
+    "auto_smelt": "flame", "vein_miner": "pickaxe", "tree_feller": "tree", "instant_mine": "pickaxe", "item_magnet": "target",
+    "lucky_loot": "star", "xp_boost": "orb", "auto_replant": "leaf", "crop_aura": "sun", "long_reach": "hand",
+    "never_hungry": "heart", "keep_inventory": "shield", "no_fall": "wing", "night_vision": "eye", "water_lung": "drop",
+    "fire_skin": "flame", "mob_ward": "skull", "auto_repair": "hammer", "unshakable": "mountain", "vitality": "heart",
+    "double_jump": "arrow", "wall_climb": "hand", "step_up": "mountain", "swift": "arrow", "water_walk": "wave",
+    "pet_bond": "paw", "creative_fly_speed": "wing", "arcane_missiles": "target", "arcane_beam": "beam", "mana_bomb": "bomb",
+    "spell_reflect": "shield", "arcane_orbs": "orb", "teleport_other": "portal", "runic_prison": "shield",
+    "levitation_field": "hand", "familiars": "ghost", "mana_storm": "star", "arcane_nova": "burst", "arcane_barrage": "arrow",
+    "chaos_bolt": "bolt", "explosive_sheep": "bomb", "chaos_rain": "drop", "chaos_nova": "burst", "pig_prison": "shield",
+    "confetti_cannon": "star", "disco_inferno": "sun", "shuffle": "portal",
+}
+
+
 def glyph_for(pid, cat):
+    if pid in EXACT:
+        return EXACT[pid]
     for pattern, g in RULES:
         if re.search(pattern, pid):
             return g
@@ -372,7 +448,7 @@ def power_icon(pid, cat):
     base_h = CATEGORY_HUE.get(cat, 0.0)
     h1 = (base_h + ((seed % 100) / 100 - 0.5) * 0.22) % 1.0
     h2 = (h1 + 0.08 + (seed >> 8) % 20 / 100) % 1.0
-    rainbow = cat in ("DIVINE", "FORMS") and seed % 3 == 0
+    rainbow = cat in ("DIVINE", "FORMS", "CHAOS", "COSMIC") and seed % 3 == 0
 
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     px = img.load()

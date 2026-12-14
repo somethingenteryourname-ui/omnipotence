@@ -18,6 +18,7 @@ public final class PowerRegistry {
 
     public void registerAll() {
         FormPowers.register(this);
+        AbilityPowers.register(this);
         DestructionPowers.register(this);
         ElementPowers.register(this);
         TelekinesisPowers.register(this);
@@ -29,6 +30,14 @@ public final class PowerRegistry {
         ArsenalPowers.register(this);
         MotionPowers.register(this);
         DominionPowers.register(this);
+        CosmicPowers.register(this);
+        NecroPowers.register(this);
+        NaturePowers.register(this);
+        ShadowPowers.register(this);
+        ArcanePowers.register(this);
+        ChaosPowers.register(this);
+        WeaponPowers.register(this);
+        ExpansionPowers.register(this);
     }
 
     public Power get(String id) {
